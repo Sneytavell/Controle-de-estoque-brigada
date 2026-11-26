@@ -92,6 +92,23 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
 .dlg .grid{ display:grid; grid-template-columns:1fr 90px; gap:6px 10px; align-items:center; font-size:13px; }
 .foot{ text-align:center; font-size:12px; color:var(--color-fg-muted); }
 
+/* ---------- abas Entradas/Saídas, anexos ---------- */
+.seg{ display:inline-flex; border:1px solid var(--color-border-line); border-radius:6px; overflow:hidden; }
+.seg button{ font:inherit; font-size:12.5px; padding:6px 12px; border:0; background:var(--color-panel); color:var(--color-fg-muted); cursor:pointer; }
+.seg button.on{ background:var(--alb-navy); color:#fff; }
+.sub-h{ margin:8px 0 0; font-size:14px; font-weight:600; }
+.clip{ font-variant-numeric:tabular-nums; white-space:nowrap; color:var(--alb-navy-2); font-weight:600; }
+.anexos-sel{ display:flex; flex-direction:column; gap:4px; font-size:12.5px; }
+.anexos-sel div{ display:flex; justify-content:space-between; gap:8px; padding:4px 8px; border:1px solid var(--color-border-line); border-radius:6px; }
+.ev-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:8px; }
+.ev-item{ display:flex; flex-direction:column; gap:4px; font-size:12px; border:1px solid var(--color-border-line); border-radius:6px; padding:6px; text-decoration:none; color:var(--color-fg); word-break:break-all; }
+.ev-item img{ width:100%; height:100px; object-fit:cover; border-radius:4px; background:var(--alb-tint); }
+.ev-pdf{ display:grid; place-items:center; height:100px; border-radius:4px; background:var(--alb-tint); color:var(--color-bad); font-weight:700; }
+.det{ display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:13px; margin:0; }
+.det dt{ color:var(--color-fg-muted); } .det dd{ margin:0; }
+dialog.largo{ width:min(640px,94vw); }
+.foto-zoom{ max-width:100%; max-height:70vh; display:block; margin:0 auto; border-radius:6px; }
+
 /* ---------- rosca e colunas ---------- */
 .g-rosca{ display:flex; align-items:center; gap:24px; flex-wrap:wrap; min-height:160px; }
 .g-rosca svg{ width:150px; height:150px; flex:none; }
@@ -278,18 +295,28 @@ body.is-admin .menu button.so-admin{ display:flex !important; }
     <section class="aba" data-pane="movimentacoes" hidden>
       <header class="aba-topo"><h1>Movimentações</h1><p class="alb-note">Entradas do mês e histórico de alterações.</p></header>
       <div class="alb-card" id="entradas-mes">
-        <div class="alb-h"><h2>Entradas do mês</h2>
-          <div class="alb-filters"><select id="f_mes" aria-label="Mês"></select></div>
+        <div class="alb-h"><h2>Entradas e saídas do mês</h2>
+          <div class="alb-filters">
+            <div class="seg" id="segTipo" role="group" aria-label="Tipo"><button type="button" data-t="Entrada" class="on">Entradas</button><button type="button" data-t="Saída">Saídas</button></div>
+            <select id="f_mes" aria-label="Mês"></select>
+          </div>
         </div>
         <p class="alb-note" id="ent_resumo">—</p>
         <div class="alb-chart" id="g_entradas" style="min-height:60px"></div>
+        <h3 class="sub-h" id="t_mes_tit">Lançamentos</h3>
+        <div class="alb-tablewrap">
+          <table class="alb-table">
+            <thead><tr><th>Data</th><th>Item</th><th class="num">Qtd.</th><th id="th_ref">Origem / NF</th><th>Observação</th><th>Por</th><th>Evidências</th><th class="acts"></th></tr></thead>
+            <tbody id="t_mes"></tbody>
+          </table>
+        </div>
       </div>
       <div class="alb-card" id="historico">
         <h2>Últimas movimentações</h2>
         <p class="alb-note">Mostra as 50 mais recentes.</p>
         <div class="alb-tablewrap">
           <table class="alb-table">
-            <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th class="num">Qtd.</th><th class="num">Antes → Depois</th><th>Observação</th><th>Por</th></tr></thead>
+            <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th class="num">Qtd.</th><th class="num">Antes → Depois</th><th>Identificação</th><th>Por</th><th>Evidências</th><th class="acts"></th></tr></thead>
             <tbody id="t_mov"></tbody>
           </table>
         </div>
@@ -349,7 +376,7 @@ body.is-admin .menu button.so-admin{ display:flex !important; }
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, EmailAuthProvider, reauthenticateWithCredential, inMemoryPersistence, setPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, onSnapshot, getDoc, setDoc, updateDoc, runTransaction, serverTimestamp, writeBatch, query, orderBy, limit, where, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, getDoc, setDoc, updateDoc, runTransaction, serverTimestamp, writeBatch, query, orderBy, limit, where, Timestamp, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Configuração do projeto Firebase "inventario-174c8" (chave pública do app web; a proteção dos dados está nas regras do Firestore)
 const firebaseConfig = {
@@ -469,38 +496,139 @@ function ouvirEntradas() {
   const { ini, fim } = mesSelecionado();
   pararEntradas = onSnapshot(query(collection(db, 'movimentacoes'), where('data', '>=', Timestamp.fromDate(ini)), where('data', '<', Timestamp.fromDate(fim))),
     (snap) => {
-      S.entradas = snap.docs.map((d) => d.data()).filter((m) => {
+      S.entradas = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((m) => {
         const dt = m.data && m.data.toDate ? m.data.toDate() : null;
-        return m.tipo === 'Entrada' && dt && dt >= ini && dt < fim;
-      });
+        return (m.tipo === 'Entrada' || m.tipo === 'Saída') && dt && dt >= ini && dt < fim;
+      }).sort((a, b) => b.data.toDate() - a.data.toDate());
       S.entradasOk = true; renderEntradas();
     },
     () => { S.entradas = []; S.entradasOk = 'erro'; renderEntradas(); });
   renderEntradas();
 }
+let tipoMes = 'Entrada';
+document.querySelectorAll('#segTipo button').forEach((b) => b.addEventListener('click', () => {
+  tipoMes = b.dataset.t;
+  document.querySelectorAll('#segTipo button').forEach((x) => x.classList.toggle('on', x === b));
+  renderEntradas();
+}));
 function renderEntradas() {
-  const box = $('g_entradas'), res = $('ent_resumo'), { nome } = mesSelecionado();
-  if (!S.ativo) { box.replaceChildren(); return; }
-  if (S.entradasOk === 'erro') { res.textContent = 'Não foi possível carregar as entradas.'; box.replaceChildren(); return; }
+  const box = $('g_entradas'), res = $('ent_resumo'), tb = $('t_mes'), { nome } = mesSelecionado();
+  const ent = tipoMes === 'Entrada', palavra = ent ? 'entrada' : 'saída', cor = ent ? 'var(--color-ok)' : 'var(--color-bad)';
+  $('th_ref').textContent = ent ? 'Origem / NF' : 'Destino / motivo';
+  $('t_mes_tit').textContent = `${ent ? 'Entradas' : 'Saídas'} lançadas em ${nome}`;
+  if (!S.ativo) { box.replaceChildren(); tb.replaceChildren(); return; }
+  if (S.entradasOk === 'erro') { res.textContent = 'Não foi possível carregar as movimentações.'; box.replaceChildren(); tb.replaceChildren(); return; }
   if (!S.entradasOk) { res.textContent = 'Carregando…'; return; }
+  const lista = S.entradas.filter((m) => m.tipo === tipoMes);
   const porItem = new Map();
-  S.entradas.forEach((m) => {
+  lista.forEach((m) => {
     const k = m.item || '—', dt = m.data.toDate(), a = porItem.get(k) || { item: k, qtd: 0, vezes: 0, ultima: dt };
     a.qtd += num(m.quantidade); a.vezes += 1; if (dt > a.ultima) a.ultima = dt; porItem.set(k, a);
   });
   const rows = [...porItem.values()].sort((a, b) => b.qtd - a.qtd || a.item.localeCompare(b.item));
   if (!rows.length) {
-    res.textContent = `Nenhuma entrada registrada em ${nome}.`;
-    box.replaceChildren(el('p', { class: 'alb-note', text: 'As entradas aparecem aqui quando alguém usa o botão "+ Entrada" na tabela Situação do estoque.' }));
+    res.textContent = `Nenhuma ${palavra} registrada em ${nome}.`;
+    box.replaceChildren(el('p', { class: 'alb-note', text: `As ${palavra}s aparecem aqui quando alguém usa o botão "${ent ? '+ Entrada' : '− Saída'}" na aba Estoque.` }));
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: 8, text: `Nenhuma ${palavra} neste mês.` })));
     return;
   }
-  const total = rows.reduce((s, r) => s + r.qtd, 0), max = Math.max(1, ...rows.map((r) => r.qtd));
-  res.replaceChildren(el('b', { text: fmt(total) }), ` unidades em ${fmt(S.entradas.length)} entrada${S.entradas.length === 1 ? '' : 's'} de ${fmt(rows.length)} ite${rows.length === 1 ? 'm' : 'ns'} em ${nome}.`);
+  const total = rows.reduce((t, r) => t + r.qtd, 0), max = Math.max(1, ...rows.map((r) => r.qtd));
+  res.replaceChildren(el('b', { text: fmt(total) }), ` unidades em ${fmt(lista.length)} ${palavra}${lista.length === 1 ? '' : 's'} de ${fmt(rows.length)} ite${rows.length === 1 ? 'm' : 'ns'} em ${nome}.`);
   bars(box, rows, {
-    aria: `Unidades que entraram por item em ${nome}`,
-    label: (r) => r.item, pct: (r) => r.qtd / max * 100, color: () => 'var(--color-ok)', text: (r) => fmt(r.qtd),
-    tip: (r) => [r.item, `${fmt(r.qtd)} unidades em ${nome}`, `${fmt(r.vezes)} entrada${r.vezes === 1 ? '' : 's'} · última em ${r.ultima.toLocaleDateString('pt-BR')}`]
+    aria: `Unidades por item (${palavra}s) em ${nome}`,
+    label: (r) => r.item, pct: (r) => r.qtd / max * 100, color: () => cor, text: (r) => fmt(r.qtd),
+    tip: (r) => [r.item, `${fmt(r.qtd)} unidades em ${nome}`, `${fmt(r.vezes)} ${palavra}${r.vezes === 1 ? '' : 's'} · última em ${r.ultima.toLocaleDateString('pt-BR')}`]
   });
+  tb.replaceChildren(...lista.map((m) => el('tr', {},
+    el('td', { text: m.data.toDate().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) }),
+    el('td', { text: m.item || '' }), el('td', { class: 'num', text: fmt(num(m.quantidade)) }),
+    el('td', { text: m.referencia || '—' }), el('td', { text: m.obs || '' }), el('td', { text: m.usuario || '' }),
+    el('td', {}, celAnexos(m)), el('td', { class: 'acts' }, el('button', { class: 'alb-btn mini sec', type: 'button', text: 'Detalhes', onclick: () => detalhesMov(m) })))));
+}
+
+// ---------- evidências (fotos e PDF guardados no Firestore) ----------
+const MAX_PDF = 700 * 1024, MAX_ARQ = 4;
+const celAnexos = (m) => m.anexos ? el('span', { class: 'clip', text: `📎 ${m.anexos}` }) : el('span', { class: 'alb-note', text: '—' });
+function campoAnexos() {
+  const input = el('input', { type: 'file', accept: 'image/*,application/pdf', multiple: '' });
+  const lista = el('div', { class: 'anexos-sel' });
+  input.addEventListener('change', () => {
+    lista.replaceChildren(...[...input.files].map((f) => el('div', {}, el('span', { text: f.name }), el('span', { class: 'alb-note', text: `${Math.round(f.size / 1024)} KB` }))));
+  });
+  const node = el('label', {}, `Evidências: fotos ou PDF (opcional, até ${MAX_ARQ} arquivos)`, input, lista,
+    el('span', { class: 'alb-note', text: 'No celular dá para tirar a foto na hora. Fotos são reduzidas automaticamente; PDF até 700 KB.' }));
+  return { node, input };
+}
+function lerComoDataURL(blob) { return new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => erro(r.error); r.readAsDataURL(blob); }); }
+async function reduzirFoto(f) {
+  const url = URL.createObjectURL(f);
+  try {
+    const img = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error(`Não foi possível ler a foto "${f.name}".`)); i.src = url; });
+    for (const [lado, q] of [[1600, 0.75], [1280, 0.7], [1024, 0.65], [800, 0.6]]) {
+      const esc = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * esc); c.height = Math.round(img.naturalHeight * esc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const d = c.toDataURL('image/jpeg', q);
+      if (d.length < 500 * 1024) return d;
+    }
+    throw new Error(`A foto "${f.name}" ficou grande demais mesmo reduzida.`);
+  } finally { URL.revokeObjectURL(url); }
+}
+async function prepararAnexos(files) {
+  const lista = [...(files || [])];
+  if (lista.length > MAX_ARQ) throw new Error(`Escolha no máximo ${MAX_ARQ} arquivos.`);
+  const out = [];
+  for (const f of lista) {
+    if (f.type.startsWith('image/')) out.push({ nome: f.name.replace(/\.[^.]+$/, '') + '.jpg', tipo: 'image/jpeg', dados: await reduzirFoto(f) });
+    else if (f.type === 'application/pdf') {
+      if (f.size > MAX_PDF) throw new Error(`O PDF "${f.name}" tem ${Math.round(f.size / 1024)} KB; o limite é 700 KB. Tente tirar uma foto da página.`);
+      out.push({ nome: f.name, tipo: 'application/pdf', dados: await lerComoDataURL(f) });
+    } else throw new Error(`"${f.name}" não é foto nem PDF.`);
+  }
+  return out;
+}
+const docEvidencia = (movId, a) => ({ movId, nome: a.nome, tipo: a.tipo, dados: a.dados, tamanho: Math.round(a.dados.length * 0.75), uid: S.user.uid, usuario: nomeUsuario(), criadoEm: serverTimestamp() });
+function abrirDataURL(dataURL, nome) {
+  const [cab, b64] = dataURL.split(','), tipo = cab.slice(5, cab.indexOf(';'));
+  const bin = atob(b64), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([arr], { type: tipo }));
+  const a = el('a', { href: url, target: '_blank', rel: 'noopener' }); if (tipo !== 'application/pdf') a.download = nome; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+async function detalhesMov(m) {
+  const d = m.data && m.data.toDate ? m.data.toDate() : null;
+  const ent = m.tipo === 'Entrada';
+  const dl = el('dl', { class: 'det' },
+    el('dt', { text: 'Tipo' }), el('dd', { text: m.tipo || '' }),
+    el('dt', { text: 'Item' }), el('dd', { text: m.item || '' }),
+    el('dt', { text: 'Quantidade' }), el('dd', { text: m.quantidade != null ? fmt(num(m.quantidade)) : '—' }),
+    el('dt', { text: 'Saldo' }), el('dd', { text: m.antes != null ? `${fmt(m.antes)} → ${fmt(m.depois)}` : '—' }),
+    el('dt', { text: ent ? 'Origem / NF' : m.tipo === 'Saída' ? 'Destino / motivo' : 'Identificação' }), el('dd', { text: m.referencia || '—' }),
+    el('dt', { text: 'Observação' }), el('dd', { text: m.obs || '—' }),
+    el('dt', { text: 'Data' }), el('dd', { text: d ? d.toLocaleString('pt-BR') : '—' }),
+    el('dt', { text: 'Registrado por' }), el('dd', { text: `${m.usuario || '—'}${m.matricula ? ` (matrícula ${m.matricula})` : ''}` }));
+  const grade = el('div', { class: 'ev-grid' }, el('p', { class: 'alb-note', text: 'Carregando evidências…' }));
+  const extras = [];
+  let novo = null;
+  if (S.editor) { novo = campoAnexos(); extras.push({ node: novo.node }); }
+  dialogo(`${m.tipo} – ${m.item}`, [{ node: dl }, { node: el('h3', { class: 'sub-h', text: 'Evidências' }) }, { node: grade }, ...extras], async () => {
+    if (!novo || !novo.input.files.length) return;
+    const arqs = await prepararAnexos(novo.input.files);
+    const b = writeBatch(db);
+    arqs.forEach((a) => b.set(doc(collection(db, 'evidencias')), docEvidencia(m.id, a)));
+    await b.commit();
+  }, S.editor ? 'Salvar anexos' : 'Fechar', { semCancelar: !S.editor, largo: true });
+  try {
+    const snap = await getDocs(query(collection(db, 'evidencias'), where('movId', '==', m.id)));
+    const evs = snap.docs.map((x) => x.data());
+    if (!evs.length) { grade.replaceChildren(el('p', { class: 'alb-note', text: 'Nenhuma evidência anexada.' })); return; }
+    grade.replaceChildren(...evs.map((e) => {
+      const foto = e.tipo.startsWith('image/');
+      const card = el('a', { class: 'ev-item', href: '#', title: 'Abrir' }, foto ? el('img', { src: e.dados, alt: e.nome }) : el('div', { class: 'ev-pdf', text: 'PDF' }), el('span', { text: e.nome }));
+      card.addEventListener('click', (ev) => { ev.preventDefault(); abrirDataURL(e.dados, e.nome); });
+      return card;
+    }));
+  } catch (e) { grade.replaceChildren(el('p', { class: 'alb-err', text: 'Não foi possível carregar as evidências.' })); }
 }
 
 // ---------- entradas × saídas (6 meses) ----------
@@ -835,7 +963,7 @@ function renderInv() {
 function renderMov() {
   const tb = $('t_mov');
   if (!S.ativo) { tb.replaceChildren(); return; }
-  if (!S.mov.length) { tb.replaceChildren(el('tr', {}, el('td', { colspan: 7, text: 'Nenhuma movimentação registrada ainda.' }))); return; }
+  if (!S.mov.length) { tb.replaceChildren(el('tr', {}, el('td', { colspan: 9, text: 'Nenhuma movimentação registrada ainda.' }))); return; }
   const cls = { 'Entrada': 'in', 'Saída': 'out' };
   tb.replaceChildren(...S.mov.map((m) => {
     const d = m.data && m.data.toDate ? m.data.toDate() : null;
@@ -844,13 +972,15 @@ function renderMov() {
       el('td', {}, el('span', { class: 'alb-pill ' + (cls[m.tipo] || 'adj'), text: m.tipo || '' })),
       el('td', { text: m.item || '' }), el('td', { class: 'num', text: m.quantidade != null ? fmt(m.quantidade) : '—' }),
       el('td', { class: 'num', text: m.antes != null ? `${fmt(m.antes)} → ${fmt(m.depois)}` : '—' }),
-      el('td', { text: m.obs || '' }), el('td', { text: m.usuario || '' }));
+      el('td', { text: [m.referencia, m.obs].filter(Boolean).join(' · ') }), el('td', { text: m.usuario || '' }),
+      el('td', {}, celAnexos(m)), el('td', { class: 'acts' }, el('button', { class: 'alb-btn mini sec', type: 'button', text: 'Detalhes', onclick: () => detalhesMov(m) })));
   }));
 }
 
 // ---------- diálogo ----------
 let dlgSave = null;
-function dialogo(titulo, campos, onSave, okTxt = 'Salvar') {
+function dialogo(titulo, campos, onSave, okTxt = 'Salvar', opc = {}) {
+  $('dlgCancel').hidden = !!opc.semCancelar; $('dlg').classList.toggle('largo', !!opc.largo);
   $('dlgTitle').textContent = titulo; $('dlgErr').textContent = ''; $('dlgOk').textContent = okTxt; $('dlgOk').disabled = false;
   const body = $('dlgBody'); body.replaceChildren();
   for (const c of campos) {
@@ -878,19 +1008,27 @@ const quem = () => ({ usuario: nomeUsuario(), matricula: S.perfil ? S.perfil.mat
 
 // ---------- ações ----------
 function movimentar(r, tipo) {
+  const ent = tipo === 'Entrada', anexo = campoAnexos();
   dialogo(`${tipo} – ${r.Item}`, [
     { node: el('p', { class: 'alb-note', text: `Estoque atual: ${fmt(r.Quantidade)} · Mínimo: ${r.Minimo ? fmt(r.Minimo) : '—'}` }) },
     { name: 'qtd', label: 'Quantidade', type: 'number', min: 1, value: '' },
-    { name: 'obs', label: tipo === 'Entrada' ? 'Observação (ex.: nº da NF, fornecedor)' : 'Observação (ex.: destino, ocorrência)', type: 'textarea' }
+    { name: 'ref', label: ent ? 'Origem / nº da NF ou requisição (obrigatório)' : 'Destino / motivo (obrigatório – ex.: área, ocorrência, troca)' },
+    { name: 'obs', label: 'Observação (opcional)', type: 'textarea' },
+    { node: anexo.node }
   ], async (v) => {
     const q = inteiro(v.qtd, 'Quantidade', 1);
+    const referencia = String(v.ref || '').trim();
+    if (!referencia) throw new Error(ent ? 'Informe a origem ou o nº da NF.' : 'Informe o destino ou o motivo da saída.');
+    const arqs = await prepararAnexos(anexo.input.files);
+    const movRef = doc(collection(db, 'movimentacoes'));
     await runTransaction(db, async (tx) => {
       const ref = doc(db, 'estoque', r.id); const snap = await tx.get(ref);
       if (!snap.exists()) throw new Error('Item não encontrado.');
       const antes = num(snap.data().Quantidade), depois = tipo === 'Entrada' ? antes + q : antes - q;
       if (depois < 0) throw new Error(`Saída maior que o estoque atual (${fmt(antes)}).`);
       tx.update(ref, { Quantidade: depois, atualizadoEm: serverTimestamp(), atualizadoPor: nomeUsuario() });
-      tx.set(doc(collection(db, 'movimentacoes')), { tipo, item: r.Item, itemId: r.id, quantidade: q, antes, depois, obs: v.obs || '', ...quem(), data: serverTimestamp() });
+      tx.set(movRef, { tipo, item: r.Item, itemId: r.id, quantidade: q, antes, depois, referencia, obs: String(v.obs || '').trim(), anexos: arqs.length, ...quem(), data: serverTimestamp() });
+      arqs.forEach((a) => tx.set(doc(collection(db, 'evidencias')), docEvidencia(movRef.id, a)));
     });
   }, tipo === 'Entrada' ? 'Registrar entrada' : 'Registrar saída');
 }

@@ -59,5 +59,14 @@ service cloud.firestore {
       allow create: if isEditor();
       allow update, delete: if false;
     }
+
+    // Evidências (fotos e PDFs das movimentações): todo acesso ativo vê; administrador e editor anexam; ninguém altera nem apaga
+    match /evidencias/{id} {
+      allow read: if ativo();
+      allow create: if isEditor()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.tipo in ['image/jpeg', 'application/pdf'];
+      allow update, delete: if false;
+    }
   }
 }
