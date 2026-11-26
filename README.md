@@ -1,26 +1,44 @@
 # Controle de Estoque – Brigada de Emergência
 
-Controle à vista dos materiais da brigada: estoque com alerta de mínimo, extintores em área e inventário de equipamentos.
+Painel de controle à vista dos materiais da brigada, com dados ao vivo no Firebase (Firestore).
 
 **Painel online:** https://sneytavell.github.io/controle-de-estoque-brigada/
+
+## O que o painel faz
+
+- **Qualquer pessoa com o link** vê os indicadores, os gráficos, a situação do estoque e o inventário.
+- **Quem entra com Google e está cadastrado como editor** pode:
+  - registrar **entrada** e **saída** de estoque (o sistema não deixa a saída passar do saldo);
+  - alterar o **mínimo** de cada item;
+  - cadastrar itens de estoque e equipamentos novos;
+  - editar quantidade, localização e observação do inventário;
+  - atualizar os extintores em área;
+  - ver o **histórico de movimentações** (quem fez, quando, saldo antes e depois).
+- O alerta de mínimo, os gráficos e os cartões atualizam na hora, para todo mundo que estiver com o painel aberto.
 
 ## Arquivos
 
 | Arquivo | O que é |
 |---|---|
-| `Inventarios_dos_bombeiros.xlsx` | Planilha de inventário. Na aba **Estoque**, as colunas **Status** e **Repor** são automáticas e a linha fica vermelha quando o item está abaixo do mínimo e amarela quando está no mínimo. |
-| `painel.html` / `index.html` | Painel de BI. Abre online pelo GitHub Pages ou baixando o arquivo e abrindo no navegador. |
+| `index.html` | O painel (GitHub Pages). |
+| `firestore.rules` | Regras de segurança do Firestore: todos leem, só editores gravam. |
+| `dados-iniciais.json` | Dados da planilha de 26/11/2026, usados uma única vez para preencher o banco. |
+| `Inventarios_dos_bombeiros.xlsx` | Planilha original, com o alerta de mínimo na aba Estoque. |
 
-## Como usar a planilha
+## Configuração no Firebase (uma vez só)
 
-1. Atualize só as colunas **Quantidade** (K) e **Mínimo** (M) da aba Estoque.
-2. **Status**, **Repor** e o contador de itens abaixo do mínimo se recalculam sozinhos.
-3. Itens com mínimo 0 aparecem como "Sem mínimo" e não geram alerta.
+No [console do Firebase](https://console.firebase.google.com/), projeto **inventario-174c8**:
 
-## Painel
+1. **Firestore Database → Criar banco de dados**: escolha o modo de produção e a região `southamerica-east1` (São Paulo).
+2. **Firestore Database → Regras**: apague o conteúdo, cole o arquivo `firestore.rules` inteiro e clique em **Publicar**.
+3. **Authentication → Começar → Método de login**: ative o **Google**.
+4. **Authentication → Configurações → Domínios autorizados**: adicione `sneytavell.github.io`.
+5. **Cadastrar editores**: em Firestore Database → Dados, crie a coleção **`editores`** e adicione um documento cujo **ID do documento** seja o e-mail Google do editor, **em letras minúsculas** (ex.: `fulano@gmail.com`). O documento pode ter só um campo, por exemplo `nome` = "Luiz". Repita para cada pessoa que pode editar.
+6. Abra o painel, clique em **Entrar com Google** e, como o banco está vazio, clique em **Importar dados da planilha**.
 
-- Indicadores: itens abaixo do mínimo, unidades a repor, extintores em área e itens com observação.
-- Gráfico do estoque em % do mínimo e gráfico de extintores em área por tipo.
-- Tabela de situação do estoque e inventário completo com filtro por categoria, busca e "Só com observação".
+Para tirar a permissão de alguém, apague o documento da pessoa em `editores`.
 
-Os dados do painel são de 26/11/2026. Quando a planilha mudar, o `painel.html` precisa ser gerado de novo.
+## Observações
+
+- A `apiKey` que aparece no `index.html` é a identificação pública do app web do Firebase. Ela não é uma senha: quem protege os dados são as regras do `firestore.rules`.
+- O histórico de movimentações não pode ser alterado nem apagado pelo painel.

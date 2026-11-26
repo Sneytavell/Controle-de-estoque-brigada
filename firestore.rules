@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Editor = usuário logado cujo e-mail (minúsculo) existe como documento em /editores
+    function isEditor() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/editores/$(request.auth.token.email.lower()));
+    }
+
+    // Lista de editores: cada um só consegue ler o próprio registro; cadastro feito pelo console
+    match /editores/{email} {
+      allow read: if request.auth != null && request.auth.token.email.lower() == email;
+      allow write: if false;
+    }
+
+    // Dados do painel: qualquer pessoa vê, só editor altera
+    match /estoque/{id} {
+      allow read: if true;
+      allow write: if isEditor();
+    }
+    match /extintores_area/{id} {
+      allow read: if true;
+      allow write: if isEditor();
+    }
+    match /inventario/{id} {
+      allow read: if true;
+      allow write: if isEditor();
+    }
+
+    // Histórico: só editores leem; registros não podem ser alterados nem apagados
+    match /movimentacoes/{id} {
+      allow read: if isEditor();
+      allow create: if isEditor();
+      allow update, delete: if false;
+    }
+  }
+}

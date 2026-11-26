@@ -1,389 +1,546 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Controle de Estoque – Brigada de Emergência</title>
 <style>
 :root{ --color-fg:#1d1f2b; --color-fg-muted:#5f6475; --color-bg:#f4f5fa; --color-panel:#ffffff; --color-border-line:#dfe2ec;
- --color-ok:#1e7b46; --color-warn:#b7791f; --color-bad:#c0392b;
- --font-anthropic-sans:'Segoe UI',Arial,sans-serif; --font-anthropic-serif:Georgia,'Times New Roman',serif;
- --cds-font-size-caption:12.5px; --cds-font-size-body:15px; --cds-font-size-heading:16px; --cds-font-size-title:30px; --cds-font-weight-medium:600;
- --cds-gap-xs:4px; --cds-gap-sm:8px; --cds-gap-md:14px; --cds-gap-lg:20px; --cds-pad-lg:16px; --cds-pad-xl:24px; --cds-radius:8px;
- --cds-chart-reference:#1d1f2b; --cds-surface-popover:#fff; --cds-border:#dfe2ec; --cds-shadow-popover:0 4px 14px rgba(0,0,0,.12); --cds-text-secondary:#5f6475; }
+ --color-ok:#1e7b46; --color-warn:#b7791f; --color-bad:#c0392b; --ref:#1d1f2b; --pop:#fff; --shadow:0 4px 14px rgba(0,0,0,.14);
+ --alb-navy:#2B3494; --alb-navy-2:#4F5BD5; --alb-tint:#e6e8f5;
+ --sans:'Segoe UI',Arial,sans-serif; --serif:Georgia,'Times New Roman',serif; --r:8px; }
 @media (prefers-color-scheme: dark){ :root{ --color-fg:#e8e9f0; --color-fg-muted:#a3a7b8; --color-bg:#14151c; --color-panel:#1d1f2b; --color-border-line:#33364a;
- --color-ok:#4cc47f; --color-warn:#e3a94a; --color-bad:#ef6b5d; --cds-chart-reference:#e8e9f0; --cds-surface-popover:#262838; --cds-border:#33364a; --cds-text-secondary:#a3a7b8; } }
-body{ margin:0; background:var(--color-bg); padding:24px; } .alb{ max-width:1200px; margin:0 auto; }
-.dash-skeleton:empty::before{ content:'—'; color:var(--color-fg-muted); }
-.dash-select{ font:inherit; padding:5px 8px; border:1px solid var(--color-border-line); border-radius:var(--cds-radius); background-color:var(--color-panel); color:var(--color-fg); }
-@media (max-width:600px){ body{ padding:12px; } }
+ --color-ok:#4cc47f; --color-warn:#e3a94a; --color-bad:#ef6b5d; --ref:#e8e9f0; --pop:#262838; --alb-tint:#2a2d45; } }
+*{ box-sizing:border-box; }
+[hidden]{ display:none !important; }
+body{ margin:0; background:var(--color-bg); color:var(--color-fg); font-family:var(--sans); padding:24px; }
+.alb{ max-width:1200px; margin:0 auto; display:flex; flex-direction:column; gap:20px; }
+.alb-head{ background:var(--alb-navy); color:#fff; border-radius:var(--r); padding:16px 24px; border-bottom:4px solid var(--alb-navy-2);
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; }
+.alb-head h1{ margin:0; font-family:var(--serif); font-weight:400; font-size:28px; }
+.alb-sub{ margin:4px 0 0; font-size:12.5px; opacity:.85; }
+.alb-auth{ display:flex; gap:8px; align-items:center; font-size:12.5px; flex-wrap:wrap; }
+.alb-btn{ font:inherit; font-size:12.5px; padding:6px 12px; border-radius:6px; border:1px solid var(--alb-navy); background:var(--alb-navy); color:#fff; cursor:pointer; white-space:nowrap; }
+.alb-btn:hover{ filter:brightness(1.15); }
+.alb-btn:disabled{ opacity:.5; cursor:default; }
+.alb-btn.sec{ background:transparent; color:var(--alb-navy-2); border-color:var(--color-border-line); }
+.alb-btn.light{ background:#fff; color:var(--alb-navy); border-color:#fff; }
+.alb-btn.ghost{ background:transparent; color:#fff; border-color:rgba(255,255,255,.6); }
+.alb-btn.mini{ padding:2px 8px; font-size:12px; }
+.alb-btn.in{ background:var(--color-ok); border-color:var(--color-ok); }
+.alb-btn.out{ background:var(--color-bad); border-color:var(--color-bad); }
+.alb-aviso{ border:1px solid var(--alb-navy-2); background:var(--alb-tint); border-radius:var(--r); padding:12px 16px; font-size:14px; display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+.alb-aviso.err{ border-color:var(--color-bad); }
+.alb-take{ margin:0; font-size:15px; line-height:1.5; }
+.alb-take .bad{ color:var(--color-bad); }
+.alb-kpis{ display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:14px; }
+.alb-card{ background:var(--color-panel); border:1px solid var(--color-border-line); border-radius:var(--r); padding:16px; display:flex; flex-direction:column; gap:6px; min-width:0; }
+.alb-kpi{ border-top:4px solid var(--alb-navy); }
+.alb-kpi.bad{ border-top-color:var(--color-bad); }
+.alb-kpi-l{ font-size:12px; color:var(--color-fg-muted); text-transform:uppercase; letter-spacing:.04em; }
+.alb-kpi-v{ font-family:var(--serif); font-size:30px; line-height:1.1; font-variant-numeric:tabular-nums; }
+.alb-kpi.bad .alb-kpi-v{ color:var(--color-bad); }
+.alb-kpi-n{ font-size:12px; color:var(--color-fg-muted); }
+.alb-grid2{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:14px; }
+.alb-card h2{ margin:0; font-size:16px; font-weight:600; color:var(--alb-navy-2); }
+.alb-h{ display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.alb-note{ margin:0; font-size:12.5px; color:var(--color-fg-muted); }
+.alb-chart{ position:relative; min-height:200px; }
+.alb-bars{ display:flex; flex-direction:column; gap:6px; }
+.alb-bar-row{ display:grid; grid-template-columns:minmax(90px,38%) 1fr auto; align-items:center; gap:8px; font-size:12.5px; }
+.alb-bar-lbl{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.alb-bar-track{ position:relative; height:16px; background:var(--alb-tint); border-radius:3px; }
+.alb-bar-fill{ position:absolute; left:0; top:0; bottom:0; border-radius:3px; }
+.alb-bar-ref{ position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--ref); }
+.alb-bar-val{ font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; min-width:4.5em; }
+.alb-legend{ display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:var(--color-fg-muted); }
+.alb-legend i{ display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+.alb-tip{ position:absolute; z-index:5; pointer-events:none; background:var(--pop); border:1px solid var(--color-border-line); box-shadow:var(--shadow); border-radius:var(--r); padding:6px 10px; font-size:12.5px; color:var(--color-fg-muted); max-width:260px; }
+.alb-tip .h{ color:var(--color-fg); font-weight:600; }
+.alb-tablewrap{ overflow-x:auto; }
+.alb-table{ width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+.alb-table th{ text-align:left; background:var(--alb-navy); color:#fff; font-weight:600; padding:6px 8px; white-space:nowrap; }
+.alb-table td{ padding:6px 8px; border-bottom:1px solid var(--color-border-line); vertical-align:middle; }
+.alb-table .num{ text-align:right; }
+.alb-table .acts{ white-space:nowrap; text-align:right; }
+.alb-table .acts .alb-btn{ margin-left:4px; }
+.alb-table tr.bad td{ background:color-mix(in srgb,var(--color-bad) 9%,transparent); }
+.alb-table tr.warn td{ background:color-mix(in srgb,var(--color-warn) 10%,transparent); }
+.alb-table tr.flag td.obs{ color:var(--color-bad); }
+.alb-pill{ display:inline-block; padding:1px 8px; border-radius:999px; font-weight:600; white-space:nowrap; border:1px solid currentColor; }
+.alb-pill.bad{ color:var(--color-bad); } .alb-pill.warn{ color:var(--color-warn); } .alb-pill.ok{ color:var(--color-ok); } .alb-pill.none{ color:var(--color-fg-muted); }
+.alb-pill.in{ color:var(--color-ok); } .alb-pill.out{ color:var(--color-bad); } .alb-pill.adj{ color:var(--alb-navy-2); }
+.alb-filters{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:12.5px; }
+.alb-filters input[type=search], .alb-filters select{ font:inherit; padding:6px 8px; border:1px solid var(--color-border-line); border-radius:6px; background:var(--color-panel); color:var(--color-fg); }
+.alb-filters input[type=search]{ flex:1 1 160px; min-width:0; }
+.alb-err{ color:var(--color-bad); font-size:12.5px; margin:0; }
+.so-editor{ display:none !important; }
+body.is-editor .so-editor{ display:revert !important; }
+body.is-editor th.so-editor, body.is-editor td.so-editor{ display:table-cell !important; }
+dialog{ border:1px solid var(--color-border-line); border-radius:var(--r); padding:0; background:var(--color-panel); color:var(--color-fg); width:min(420px,92vw); box-shadow:var(--shadow); }
+dialog::backdrop{ background:rgba(10,12,30,.45); }
+.dlg{ padding:18px; display:flex; flex-direction:column; gap:12px; }
+.dlg h3{ margin:0; font-size:16px; color:var(--alb-navy-2); }
+.dlg label{ display:flex; flex-direction:column; gap:4px; font-size:12.5px; color:var(--color-fg-muted); }
+.dlg input, .dlg select, .dlg textarea{ font:inherit; font-size:14px; padding:7px 9px; border:1px solid var(--color-border-line); border-radius:6px; background:var(--color-bg); color:var(--color-fg); }
+.dlg .acts{ display:flex; justify-content:flex-end; gap:8px; }
+.dlg .grid{ display:grid; grid-template-columns:1fr 90px; gap:6px 10px; align-items:center; font-size:13px; }
+.foot{ text-align:center; font-size:12px; color:var(--color-fg-muted); }
+@media (max-width:600px){ body{ padding:12px; } .alb-head h1{ font-size:22px; } }
 </style>
-<script>
-window.DADOS = {"estoque": [{"Item": "Extintor PQS 04KG", "Equipamento": "Extintores - Estoque", "Tipo": "PQS 04KG", "Quantidade": 2, "Minimo": 50}, {"Item": "Extintor PQS 20KG", "Equipamento": "Extintores - Estoque", "Tipo": "PQS 20KG", "Quantidade": 0, "Minimo": 5}, {"Item": "Extintor PQS 50KG", "Equipamento": "Extintores - Estoque", "Tipo": "PQS 50KG", "Quantidade": 0, "Minimo": 5}, {"Item": "Extintor ABC 02KG", "Equipamento": "Extintores - Estoque", "Tipo": "ABC 02KG", "Quantidade": 21, "Minimo": 10}, {"Item": "Extintor ABC 04KG", "Equipamento": "Extintores - Estoque", "Tipo": "ABC 04KG", "Quantidade": 0, "Minimo": 0}, {"Item": "Extintor ABC 06KG", "Equipamento": "Extintores - Estoque", "Tipo": "ABC 06KG", "Quantidade": 26, "Minimo": 20}, {"Item": "Extintor CO2 06KG", "Equipamento": "Extintores - Estoque", "Tipo": "CO2 06KG", "Quantidade": 0, "Minimo": 30}, {"Item": "Aparelho Multigás - sem bomba", "Equipamento": "Aparelho Multigás - sem bomba", "Tipo": "unidades", "Quantidade": 5, "Minimo": 0}, {"Item": "Aparelho Multigás - com bomba", "Equipamento": "Aparelho Multigás - com bomba", "Tipo": "unidades", "Quantidade": 3, "Minimo": 0}, {"Item": "Cilindro de calibração", "Equipamento": "Cilindro de calibração", "Tipo": "unidades", "Quantidade": 11, "Minimo": 5}, {"Item": "Etiquetas de extintores", "Equipamento": "Etiquetas de extintores", "Tipo": "unidades", "Quantidade": 360, "Minimo": 500}, {"Item": "Lacre de abrigo de mangueira", "Equipamento": "Lacre de abrigo de mangueira", "Tipo": "unidades", "Quantidade": 152, "Minimo": 30}, {"Item": "Etiquetas de Hidrantes", "Equipamento": "Etiquetas de Hidrantes", "Tipo": "unidades", "Quantidade": 1000, "Minimo": 500}], "extintores_area": [{"Tipo": "ABC 04KG", "Quantidade": 10}, {"Tipo": "ABC 06KG", "Quantidade": 210}, {"Tipo": "ABC 20KG", "Quantidade": 1}, {"Tipo": "ABC 30KG", "Quantidade": 4}, {"Tipo": "BC 04KG", "Quantidade": 2}, {"Tipo": "BC 06KG", "Quantidade": 1}, {"Tipo": "CO2 06KG", "Quantidade": 243}, {"Tipo": "CO2 25KG", "Quantidade": 19}, {"Tipo": "ESP 50LT", "Quantidade": 5}, {"Tipo": "PQS 04KG", "Quantidade": 592}, {"Tipo": "PQS 06KG", "Quantidade": 1}, {"Tipo": "PQS 20KG", "Quantidade": 47}, {"Tipo": "PQS 50KG", "Quantidade": 60}], "inventario": [{"Categoria": "Caminhão CO-91703", "Equipamento": "Capacete de Bombeiro", "Quantidade": 5, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 1}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Mangueiras 2. 1/2 POL   15MTS", "Quantidade": 3, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 2}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Mangueiras 1. 1/2 POL   15MTS", "Quantidade": 7, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 3}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Mangueiras 1. 1/2 POL   30MTS", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 4}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Esguichos 2. 1/2 POL", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 5}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Esguichos 1. 1/2 POL", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 6}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Redução 2. 1/2 POL   / 1. 1/2 POL", "Quantidade": 4, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 7}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Chaves de mangueiras", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 8}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Derivantes 3 Saídas", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 9}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Chave de hidrante", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 10}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Prolongador para esguicho", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 11}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Edutor de sucção", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 12}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Esguicho lançador de espuma", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 13}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Proporcionador de espuma", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 14}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Bomba Costal 20 litros", "Quantidade": 8, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 15}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Extintor BC de 20KG", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 16}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Extintor CO2 de 06KG", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 17}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Cilindro PQS 500KG", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 18}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Cilindro Nitrogênio 40L", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 19}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Cilindro reserva O2", "Quantidade": 4, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 20}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Desencarcerador", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 21}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Extensão para desencarcerador", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 22}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Pé de cabra", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 23}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Croque 4M", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 24}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Macacão Nivel A", "Quantidade": 3, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 25}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Conjunto máscara autonôma", "Quantidade": 4, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 26}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Compressor Dragger", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 27}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Roupa de apicultor", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "Danificadas", "ID": 28}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Luva de apicultor", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 29}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Cones de sinalização", "Quantidade": 7, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 30}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Torre de iluminação", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 31}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Contorle de acionamneto da torre", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 32}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Exaustor", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 33}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Escada de aluminio 7M", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 34}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Escada de aluminio 8M", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 35}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Calço de roda", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 36}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Cabo Solteiro", "Quantidade": 11, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 37}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Gerador Emergência", "Quantidade": 1, "Localizacao": "Garagem Brigada", "Observacao": "", "ID": 38}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Chave de inversão de mangueira", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 39}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Chave mangueira adicional Storz", "Quantidade": 7, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 40}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Marreta de borracha", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 41}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Conector mangotinho", "Quantidade": 3, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 42}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Jato (Jacto Clean)", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 43}, {"Categoria": "Caminhão CO-91703", "Equipamento": "Perneiras", "Quantidade": 3, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 44}, {"Categoria": "Materiais de Resgate", "Equipamento": "Fita de ancoragem", "Quantidade": 7, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 45}, {"Categoria": "Materiais de Resgate", "Equipamento": "Mosquetões", "Quantidade": 40, "Localizacao": "Veiculo CO-91703", "Observacao": "02 no trava queda, 02 talabarte, 03 sistema 4x1, 33 Maleta Resgate", "ID": 46}, {"Categoria": "Materiais de Resgate", "Equipamento": "Placa de ancoragem", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 47}, {"Categoria": "Materiais de Resgate", "Equipamento": "Cinto paraquedista ( resgate)", "Quantidade": 3, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 48}, {"Categoria": "Materiais de Resgate", "Equipamento": "Polias duplas", "Quantidade": 3, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 49}, {"Categoria": "Materiais de Resgate", "Equipamento": "Polias simples", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 50}, {"Categoria": "Materiais de Resgate", "Equipamento": "Trava-quedas", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 51}, {"Categoria": "Materiais de Resgate", "Equipamento": "Anscensor de punho", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 52}, {"Categoria": "Materiais de Resgate", "Equipamento": "Estribos degrau( Pedaleira)", "Quantidade": 3, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 53}, {"Categoria": "Materiais de Resgate", "Equipamento": "Croll", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "Falta 1 Croll", "ID": 54}, {"Categoria": "Materiais de Resgate", "Equipamento": "Freio 8", "Quantidade": 3, "Localizacao": "Veiculo CO-91703", "Observacao": "Falta 1 Freio 8", "ID": 55}, {"Categoria": "Materiais de Resgate", "Equipamento": "ID´s", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "Falta 1 Lory Pro", "ID": 56}, {"Categoria": "Materiais de Resgate", "Equipamento": "Talabarte de posicionamento", "Quantidade": 3, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 57}, {"Categoria": "Materiais de Resgate", "Equipamento": "Talabarte de tipo Y", "Quantidade": 3, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 58}, {"Categoria": "Materiais de Resgate", "Equipamento": "Maca Sked Ultrasafe ( Conjunto)", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 59}, {"Categoria": "Materiais de Resgate", "Equipamento": "Maca Sked antiga", "Quantidade": 1, "Localizacao": "Depósito Patrimonial", "Observacao": "", "ID": 60}, {"Categoria": "Materiais de Resgate", "Equipamento": "Pá", "Quantidade": 3, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 61}, {"Categoria": "Materiais de Resgate", "Equipamento": "Alicate corta fio", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 62}, {"Categoria": "Materiais de Resgate", "Equipamento": "Pé de cabra", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 63}, {"Categoria": "Materiais de Resgate", "Equipamento": "Roupas de aproximação", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 64}, {"Categoria": "Materiais de Resgate", "Equipamento": "Prancha rigída (madeira)", "Quantidade": 1, "Localizacao": "Depósito Patrimonial", "Observacao": "", "ID": 65}, {"Categoria": "Materiais de Resgate", "Equipamento": "Tripé Ultrasafe", "Quantidade": 1, "Localizacao": "Depósito Patrimonial", "Observacao": "", "ID": 66}, {"Categoria": "Materiais de Resgate", "Equipamento": "Tripé ( Antigo)", "Quantidade": 1, "Localizacao": "Depósito Patrimonial", "Observacao": "", "ID": 67}, {"Categoria": "Materiais de Resgate", "Equipamento": "Cordas semi estatitica 100M", "Quantidade": 2, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 68}, {"Categoria": "Materiais de Resgate", "Equipamento": "Cordas semi estatitica 80M", "Quantidade": 1, "Localizacao": "Veiculo CO-91703", "Observacao": "", "ID": 69}, {"Categoria": "Materiais de Captura", "Equipamento": "Gaiola", "Quantidade": 3, "Localizacao": "Depósito Brigada", "Observacao": "", "ID": 70}, {"Categoria": "Materiais de Captura", "Equipamento": "Puçá", "Quantidade": 2, "Localizacao": "Depósito Brigada", "Observacao": "", "ID": 71}, {"Categoria": "Materiais de Captura", "Equipamento": "Pinça", "Quantidade": 3, "Localizacao": "Depósito Brigada", "Observacao": "Uma está danificada", "ID": 72}, {"Categoria": "Materiais de Captura", "Equipamento": "Cambão", "Quantidade": 3, "Localizacao": "Depósito Brigada", "Observacao": "Uma está danificada", "ID": 73}, {"Categoria": "Materiais de Captura", "Equipamento": "Roupa de apicultor", "Quantidade": 3, "Localizacao": "Veiculo CO-91703", "Observacao": "Uma está danificada", "ID": 74}, {"Categoria": "EPI de Combate", "Equipamento": "Roupa de Combate a Incêndio (calça + gandola)", "Quantidade": 4, "Localizacao": "Sala do bombeiro líder (Brigada)", "Observacao": "\"Novos\"", "ID": 75}, {"Categoria": "EPI de Combate", "Equipamento": "Roupa de Combate a Incêndio (calça + gandola)", "Quantidade": 4, "Localizacao": "Depósito da Brigada (ao lado da C.O)", "Observacao": "2 \"novas\" e 2 usada", "ID": 76}, {"Categoria": "EPI de Combate", "Equipamento": "Roupa de Combate a Incêndio (Calça)", "Quantidade": 7, "Localizacao": "Depósito da Brigada (ao lado da C.O)", "Observacao": "Usadas (Está sendo contada separada)", "ID": 77}, {"Categoria": "EPI de Combate", "Equipamento": "Roupa de Combate a Incêndio (Gandola)", "Quantidade": 8, "Localizacao": "Depósito da Brigada (ao lado da C.O)", "Observacao": "Usadas (Está sendo contada separada)", "ID": 78}, {"Categoria": "EPI de Combate", "Equipamento": "Roupa de Combate a Incêndio (Ebas)", "Quantidade": 3, "Localizacao": "Depósito da Brigada (ao lado da C.O)", "Observacao": "Usadas", "ID": 79}, {"Categoria": "EPI de Combate", "Equipamento": "Roupa de Combate a Incêndio (Ebas)", "Quantidade": 3, "Localizacao": "Caminhão CO-91703", "Observacao": "Usadas", "ID": 80}, {"Categoria": "EPI de Combate", "Equipamento": "Roupa de Combate a Incêndio (calça + gandola)", "Quantidade": 1, "Localizacao": "Caminhão CO-91703", "Observacao": "", "ID": 81}, {"Categoria": "EPI de Combate", "Equipamento": "Roupa de Combate a Incêndio (calça + gandola)", "Quantidade": 1, "Localizacao": "FAV II - Armário", "Observacao": "", "ID": 82}, {"Categoria": "EPI de Combate", "Equipamento": "Capacete de Combate a Incêndio", "Quantidade": 4, "Localizacao": "Sala do bombeiro líder (Brigada)", "Observacao": "Modelo novo", "ID": 83}, {"Categoria": "EPI de Combate", "Equipamento": "Capacete de Combate a Incêndio", "Quantidade": 9, "Localizacao": "Depósito da Brigada (ao lado da C.O)", "Observacao": "Modelo antigo", "ID": 84}, {"Categoria": "EPI de Combate", "Equipamento": "Capacete de Combate a Incêndio", "Quantidade": 1, "Localizacao": "Caminhão CO-91703", "Observacao": "Modelo novo", "ID": 85}, {"Categoria": "EPI de Combate", "Equipamento": "Capacete de Combate a Incêndio", "Quantidade": 1, "Localizacao": "Carbono", "Observacao": "Modelo antigo", "ID": 86}, {"Categoria": "EPI de Combate", "Equipamento": "Bota de Combate a Incêndio", "Quantidade": 4, "Localizacao": "Sala do bombeiro líder (Brigada)", "Observacao": "Modelo novo", "ID": 87}, {"Categoria": "EPI de Combate", "Equipamento": "Bota de Combate a Incêndio", "Quantidade": 2, "Localizacao": "Depósito da Brigada (ao lado da C.O)", "Observacao": "2 Par novos; 3 unidades com sinais de defeitos graves", "ID": 88}, {"Categoria": "EPI de Combate", "Equipamento": "Bota de Combate a Incêndio", "Quantidade": 1, "Localizacao": "Caminhão CO-91703", "Observacao": "", "ID": 89}, {"Categoria": "EPI de Combate", "Equipamento": "Bota de Combate a Incêndio", "Quantidade": 1, "Localizacao": "Carbono", "Observacao": "", "ID": 90}, {"Categoria": "EPI de Combate", "Equipamento": "Lanternas de Cabeça", "Quantidade": 4, "Localizacao": "Sala do bombeiro líder (Brigada)", "Observacao": "1 com problema de regulagem na brigada + Uma no caminhão", "ID": 91}, {"Categoria": "EPI de Combate", "Equipamento": "Balaclavas", "Quantidade": 4, "Localizacao": "Sala da Supervisão", "Observacao": "Novas", "ID": 92}, {"Categoria": "EPI de Combate", "Equipamento": "Lanternas de Cabeça", "Quantidade": 5, "Localizacao": "Sala da Supervisão", "Observacao": "2 Usadas com problema de regulagem; 3 em estado novo", "ID": 93}, {"Categoria": "EPI de Combate", "Equipamento": "Capacete de Combate a Incêndio", "Quantidade": 1, "Localizacao": "Sala da Supervisão", "Observacao": "Modelo antigo", "ID": 94}]};
-(function(){
-  const calcs = {}, draws = {}, onData = [];
-  const d3 = window.d3 = { max:(a,f)=>Math.max(...a.map(f)), sum:(a,f)=>a.reduce((s,x)=>s+(+f(x)||0),0) };
-  const dash = window.dash = {
-    data(id){ if(calcs[id]){ const c=calcs[id]; return {status:'ok', data:c.fn(...c.inputs.map(i=>dash.data(i).data))}; }
-              return window.DADOS[id] ? {status:'ok', data:window.DADOS[id]} : {status:'missing', data:[]}; },
-    calc(id,o){ calcs[id]=o; },
-    onData(fn){ onData.push(fn); },
-    draw(name,fn){ if(fn){ draws[name]=fn; return; } run(name); }
-  };
-  function run(name){ document.querySelectorAll('[data-draw="'+name+'"]').forEach(el=>draws[name](el)); }
-  function all(){ onData.forEach(f=>f()); Object.keys(draws).forEach(run); }
-  document.addEventListener('DOMContentLoaded', all);
-  let w=innerWidth; addEventListener('resize',()=>{ if(innerWidth!==w){w=innerWidth; all();} });
-})();
-</script>
-</head><body>
-<style>
-.alb { --alb-navy:#2B3494; --alb-navy-2:#4F5BD5; --alb-tint:color-mix(in srgb,#2B3494 10%,var(--color-panel)); font-family:var(--font-anthropic-sans); color:var(--color-fg); display:flex; flex-direction:column; gap:var(--cds-gap-lg); }
-.alb-head { background:var(--alb-navy); color:#fff; border-radius:var(--cds-radius); padding:var(--cds-pad-lg) var(--cds-pad-xl); display:flex; flex-direction:column; gap:var(--cds-gap-xs); border-bottom:4px solid var(--alb-navy-2); }
-.alb-head h1 { margin:0; font-family:var(--font-anthropic-serif); font-weight:400; font-size:var(--cds-font-size-title); color:#fff; }
-.alb-head .alb-sub { font-size:var(--cds-font-size-caption); opacity:.85; margin:0; }
-.alb-take { margin:0; font-size:var(--cds-font-size-body); line-height:1.5; }
-.alb-take b { font-variant-numeric:tabular-nums; }
-.alb-take .alb-bad { color:var(--color-bad); }
-.alb-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:var(--cds-gap-md); }
-.alb-card { background:var(--color-panel); border:1px solid var(--color-border-line); border-radius:var(--cds-radius); padding:var(--cds-pad-lg); display:flex; flex-direction:column; gap:var(--cds-gap-xs); min-width:0; }
-.alb-kpi { border-top:4px solid var(--alb-navy); }
-.alb-kpi.is-bad { border-top-color:var(--color-bad); }
-.alb-kpi-l { font-size:var(--cds-font-size-caption); color:var(--color-fg-muted); text-transform:uppercase; letter-spacing:.04em; }
-.alb-kpi-v { font-family:var(--font-anthropic-serif); font-weight:400; font-size:var(--cds-font-size-title); font-variant-numeric:tabular-nums; line-height:1.1; min-height:1.1em; }
-.alb-kpi.is-bad .alb-kpi-v { color:var(--color-bad); }
-.alb-kpi-n { font-size:var(--cds-font-size-caption); color:var(--color-fg-muted); }
-.alb-grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:var(--cds-gap-md); }
-.alb-card h2 { margin:0; font-size:var(--cds-font-size-heading); font-weight:var(--cds-font-weight-medium); color:var(--alb-navy-2); }
-.alb-card .alb-note { margin:0; font-size:var(--cds-font-size-caption); color:var(--color-fg-muted); }
-.alb-chart { position:relative; min-height:220px; }
-.alb-bars { display:flex; flex-direction:column; gap:6px; }
-.alb-bar-row { display:grid; grid-template-columns:minmax(90px,38%) 1fr auto; align-items:center; gap:var(--cds-gap-sm); font-size:var(--cds-font-size-caption); cursor:default; }
-.alb-bar-lbl { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.alb-bar-track { position:relative; height:16px; background:var(--alb-tint); border-radius:3px; }
-.alb-bar-fill { position:absolute; left:0; top:0; bottom:0; border-radius:3px; }
-.alb-bar-ref { position:absolute; top:-3px; bottom:-3px; width:2px; background:var(--cds-chart-reference); }
-.alb-bar-val { font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; min-width:4.5em; }
-.alb-bar-row:hover .alb-bar-track { outline:1px solid var(--color-border-line); }
-.alb-legend { display:flex; flex-wrap:wrap; gap:var(--cds-gap-md); font-size:var(--cds-font-size-caption); color:var(--color-fg-muted); }
-.alb-legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
-.alb-tip { position:absolute; z-index:5; pointer-events:none; background:var(--cds-surface-popover); border:1px solid var(--cds-border); box-shadow:var(--cds-shadow-popover); border-radius:var(--cds-radius); padding:6px 10px; font-size:var(--cds-font-size-caption); color:var(--cds-text-secondary); max-width:260px; }
-.alb-tip .alb-tip-h { color:var(--color-fg); font-weight:var(--cds-font-weight-medium); }
-.alb-tablewrap { overflow-x:auto; }
-.alb-table { width:100%; border-collapse:collapse; font-size:var(--cds-font-size-caption); font-variant-numeric:tabular-nums; }
-.alb-table th { text-align:left; background:var(--alb-navy); color:#fff; font-weight:var(--cds-font-weight-medium); padding:6px 8px; white-space:nowrap; }
-.alb-table td { padding:6px 8px; border-bottom:1px solid var(--color-border-line); vertical-align:top; }
-.alb-table .num { text-align:right; }
-.alb-table tr.is-bad td { background:color-mix(in srgb,var(--color-bad) 9%,transparent); }
-.alb-table tr.is-warn td { background:color-mix(in srgb,var(--color-warn) 10%,transparent); }
-.alb-table tr.is-flag td.obs { color:var(--color-bad); }
-.alb-pill { display:inline-block; padding:1px 8px; border-radius:999px; font-weight:var(--cds-font-weight-medium); white-space:nowrap; border:1px solid currentColor; }
-.alb-pill.bad { color:var(--color-bad); }
-.alb-pill.warn { color:var(--color-warn); }
-.alb-pill.ok { color:var(--color-ok); }
-.alb-pill.none { color:var(--color-fg-muted); }
-.alb-filters { display:flex; flex-wrap:wrap; gap:var(--cds-gap-sm); align-items:center; font-size:var(--cds-font-size-caption); }
-.alb-filters input[type=search] { font:inherit; padding:5px 8px; border:1px solid var(--color-border-line); border-radius:var(--cds-radius); background-color:var(--color-bg); color:var(--color-fg); min-width:0; flex:1 1 160px; }
-.alb-err { color:var(--color-bad); font-size:var(--cds-font-size-caption); }
-</style>
-
+</head>
+<body>
 <div class="alb">
-  <header class="alb-head" id="topo">
-    <h1>Controle de Estoque – Brigada de Emergência</h1>
-    <p class="alb-sub">Estoque, extintores em área e inventário de equipamentos · base: planilha “Inventários dos bombeiros”</p>
+  <header class="alb-head">
+    <div>
+      <h1>Controle de Estoque – Brigada de Emergência</h1>
+      <p class="alb-sub">Estoque com alerta de mínimo, extintores em área e inventário de equipamentos · dados ao vivo</p>
+    </div>
+    <div class="alb-auth">
+      <span id="userInfo"></span>
+      <button id="btnLogin" class="alb-btn light" type="button">Entrar com Google</button>
+      <button id="btnLogout" class="alb-btn ghost" type="button" hidden>Sair</button>
+    </div>
   </header>
 
-  <p class="alb-take" id="resumo-frase">
-    <span data-variant="alerta"><b class="alb-bad" data-draw="f_abaixo" data-source="resumo" data-field="Abaixo" data-row="0">—</b> de <b data-draw="f_total" data-source="resumo" data-field="ComMinimo" data-row="0">—</b> itens com mínimo definido estão abaixo do mínimo. O mais crítico é <b data-draw="f_pior" data-source="resumo" data-field="PiorItem" data-row="0">—</b>, com <b data-draw="f_piorq" data-source="resumo" data-field="PiorQtd" data-row="0">—</b> unidades para um mínimo de <b data-draw="f_piorm" data-source="resumo" data-field="PiorMin" data-row="0">—</b>.</span>
-    <span data-variant="ok" hidden>Todos os itens com mínimo definido estão no mínimo ou acima dele.</span>
-  </p>
+  <div id="aviso" class="alb-aviso" hidden></div>
 
-  <section class="alb-kpis" id="indicadores">
-    <div class="alb-card alb-kpi is-bad" id="kpi-abaixo">
-      <span class="alb-kpi-l">Abaixo do mínimo</span>
-      <span class="alb-kpi-v dash-skeleton" data-draw="k_abaixo" data-source="resumo" data-field="Abaixo" data-row="0"></span>
-      <span class="alb-kpi-n">itens do estoque que precisam de reposição</span>
-    </div>
-    <div class="alb-card alb-kpi" id="kpi-repor">
-      <span class="alb-kpi-l">Unidades a repor</span>
-      <span class="alb-kpi-v dash-skeleton" data-draw="k_repor" data-source="resumo" data-field="Repor" data-row="0"></span>
-      <span class="alb-kpi-n">soma do que falta para chegar ao mínimo</span>
-    </div>
-    <div class="alb-card alb-kpi" id="kpi-area">
-      <span class="alb-kpi-l">Extintores em área</span>
-      <span class="alb-kpi-v dash-skeleton" data-draw="k_area" data-source="resumo" data-field="ExtintoresArea" data-row="0"></span>
-      <span class="alb-kpi-n">instalados na planta, todos os tipos</span>
-    </div>
-    <div class="alb-card alb-kpi" id="kpi-obs">
-      <span class="alb-kpi-l">Itens com observação</span>
-      <span class="alb-kpi-v dash-skeleton" data-draw="k_obs" data-source="resumo" data-field="InvComObs" data-row="0"></span>
-      <span class="alb-kpi-n">no inventário (danos, faltas, uso)</span>
-    </div>
+  <p class="alb-take" id="frase">Carregando dados…</p>
+
+  <section class="alb-kpis">
+    <div class="alb-card alb-kpi bad"><span class="alb-kpi-l">Abaixo do mínimo</span><span class="alb-kpi-v" id="k_abaixo">—</span><span class="alb-kpi-n">itens do estoque que precisam de reposição</span></div>
+    <div class="alb-card alb-kpi"><span class="alb-kpi-l">Unidades a repor</span><span class="alb-kpi-v" id="k_repor">—</span><span class="alb-kpi-n">soma do que falta para chegar ao mínimo</span></div>
+    <div class="alb-card alb-kpi"><span class="alb-kpi-l">Extintores em área</span><span class="alb-kpi-v" id="k_area">—</span><span class="alb-kpi-n">instalados na planta, todos os tipos</span></div>
+    <div class="alb-card alb-kpi"><span class="alb-kpi-l">Itens com observação</span><span class="alb-kpi-v" id="k_obs">—</span><span class="alb-kpi-n">no inventário (danos, faltas, uso)</span></div>
   </section>
 
   <section class="alb-grid2">
-    <div class="alb-card" id="cobertura">
+    <div class="alb-card">
       <h2>Estoque frente ao mínimo</h2>
       <p class="alb-note">Barra = quantidade em estoque como % do mínimo. A linha marca 100% (o mínimo); barras acima de 200% são cortadas.</p>
       <div class="alb-legend"><span><i style="background:var(--color-bad)"></i>Abaixo</span><span><i style="background:var(--color-warn)"></i>No mínimo</span><span><i style="background:var(--alb-navy-2)"></i>OK</span></div>
-      <div class="alb-chart" data-draw="g_cobertura" data-source="status"></div>
-      <p class="alb-note">Sem mínimo definido: <span data-draw="g_semmin">—</span></p>
+      <div class="alb-chart" id="g_cobertura"></div>
+      <p class="alb-note">Sem mínimo definido: <span id="g_semmin">—</span></p>
     </div>
-    <div class="alb-card" id="extintores-area">
-      <h2>Extintores em área por tipo</h2>
+    <div class="alb-card">
+      <div class="alb-h"><h2>Extintores em área por tipo</h2><button class="alb-btn sec mini so-editor" id="btnEditArea" type="button">Editar quantidades</button></div>
       <p class="alb-note">Quantidade instalada na planta, do maior para o menor.</p>
-      <div class="alb-chart" data-draw="g_area" data-source="extintores_area"></div>
+      <div class="alb-chart" id="g_area"></div>
     </div>
   </section>
 
-  <section class="alb-card" id="tabela-estoque">
-    <h2>Situação do estoque</h2>
+  <section class="alb-card">
+    <div class="alb-h"><h2>Situação do estoque</h2><button class="alb-btn mini so-editor" id="btnNovoEst" type="button">+ Novo item</button></div>
     <div class="alb-tablewrap">
-      <table class="alb-table" data-source="status" data-row-key="Item">
-        <thead><tr>
-          <th data-field="Item">Item</th>
-          <th data-field="Quantidade" class="num">Estoque</th>
-          <th data-field="Minimo" class="num">Mínimo</th>
-          <th data-field="Status">Status</th>
-          <th data-field="Repor" class="num">Repor</th>
-        </tr></thead>
-        <tbody data-draw="t_estoque"></tbody>
+      <table class="alb-table">
+        <thead><tr><th>Item</th><th class="num">Estoque</th><th class="num">Mínimo</th><th>Status</th><th class="num">Repor</th><th class="so-editor acts">Ações</th></tr></thead>
+        <tbody id="t_estoque"></tbody>
       </table>
     </div>
   </section>
 
-  <section class="alb-card" id="inventario">
-    <h2>Inventário de equipamentos</h2>
+  <section class="alb-card">
+    <div class="alb-h"><h2>Inventário de equipamentos</h2><button class="alb-btn mini so-editor" id="btnNovoInv" type="button">+ Novo equipamento</button></div>
     <div class="alb-filters">
-      <select class="dash-select" data-draw="inv_cat" aria-label="Categoria" data-source="inventario"></select>
-      <input type="search" class="alb-busca" placeholder="Buscar equipamento ou local…" aria-label="Buscar">
-      <label><input type="checkbox" class="alb-soobs"> Só com observação</label>
-      <span class="alb-note" data-draw="inv_count"></span>
+      <select id="f_cat" aria-label="Categoria"><option value="">Todas as categorias</option></select>
+      <input type="search" id="f_q" placeholder="Buscar equipamento ou local…" aria-label="Buscar">
+      <label><input type="checkbox" id="f_obs"> Só com observação</label>
+      <span class="alb-note" id="inv_count"></span>
     </div>
     <div class="alb-tablewrap">
-      <table class="alb-table" data-source="inventario" data-row-key="ID">
-        <thead><tr>
-          <th data-field="Categoria">Categoria</th>
-          <th data-field="Equipamento">Equipamento</th>
-          <th data-field="Quantidade" class="num">Qtd.</th>
-          <th data-field="Localizacao">Localização</th>
-          <th data-field="Observacao">Observação</th>
-        </tr></thead>
-        <tbody data-draw="inv_tabela"></tbody>
+      <table class="alb-table">
+        <thead><tr><th>Categoria</th><th>Equipamento</th><th class="num">Qtd.</th><th>Localização</th><th>Observação</th><th class="so-editor acts">Ações</th></tr></thead>
+        <tbody id="t_inv"></tbody>
       </table>
     </div>
   </section>
+
+  <section class="alb-card so-editor" id="historico">
+    <h2>Últimas movimentações</h2>
+    <p class="alb-note">Visível só para quem tem permissão de edição. Mostra as 50 mais recentes.</p>
+    <div class="alb-tablewrap">
+      <table class="alb-table">
+        <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th class="num">Qtd.</th><th class="num">Antes → Depois</th><th>Observação</th><th>Por</th></tr></thead>
+        <tbody id="t_mov"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="foot">Dados no Firebase (Firestore) · atualiza sozinho quando alguém registra uma movimentação</p>
 </div>
 
-<script>(() => {
-const ordem = {'Abaixo do mínimo':0,'No mínimo':1,'OK':2,'Sem mínimo':3};
-dash.calc('status', {
-  inputs: ['estoque'],
-  title: 'Status de cada item do estoque',
-  description: 'Compara a quantidade em estoque com o mínimo da planilha; Repor é o que falta para chegar ao mínimo.',
-  fn: (estoque) => estoque.map((r) => {
-    const q = Number(r.Quantidade) || 0, m = Number(r.Minimo) || 0;
-    const Status = m === 0 ? 'Sem mínimo' : q < m ? 'Abaixo do mínimo' : q === m ? 'No mínimo' : 'OK';
-    return {Item: r.Item, Quantidade: q, Minimo: m, Status, Repor: Math.max(0, m - q), Cobertura: m > 0 ? Math.round(q / m * 100) : null};
-  }).sort((a, b) => (ordem[a.Status] - ordem[b.Status]) || ((a.Cobertura ?? 0) - (b.Cobertura ?? 0)))
+<dialog id="dlg">
+  <form class="dlg" id="dlgForm" novalidate>
+    <h3 id="dlgTitle"></h3>
+    <div id="dlgBody" style="display:flex;flex-direction:column;gap:10px"></div>
+    <p class="alb-err" id="dlgErr"></p>
+    <div class="acts">
+      <button type="button" class="alb-btn sec" id="dlgCancel">Cancelar</button>
+      <button type="submit" class="alb-btn" id="dlgOk">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, doc, onSnapshot, getDoc, setDoc, updateDoc, runTransaction, serverTimestamp, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// Configuração do projeto Firebase "inventario-174c8" (chave pública do app web; a proteção dos dados está nas regras do Firestore)
+const firebaseConfig = {
+  apiKey: "AIzaSyCKNQ2S5F45dm1dIUo2lMcMvXA_y5sj1gE",
+  authDomain: "inventario-174c8.firebaseapp.com",
+  projectId: "inventario-174c8",
+  storageBucket: "inventario-174c8.firebasestorage.app",
+  messagingSenderId: "207510332708",
+  appId: "1:207510332708:web:21db500b5f66415ab47fb1",
+  measurementId: "G-4LBRZPH6B4"
+};
+
+const app = initializeApp(firebaseConfig);
+isSupported().then((ok) => { if (ok) getAnalytics(app); }).catch(() => {});
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// ---------- estado ----------
+const S = { estoque: [], area: [], inv: [], mov: [], loaded: {}, erro: {}, user: null, editor: false };
+const $ = (id) => document.getElementById(id);
+const fmt = (v) => (v == null || v === '') ? '—' : (typeof v === 'number' ? v.toLocaleString('pt-BR') : String(v));
+const num = (v) => Number(v) || 0;
+const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120) || 'item';
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); } kids.forEach((c) => c != null && e.append(c)); return e; };
+const flag = /danific|falta|defeito|problema/i;
+const ORDEM = { 'Abaixo do mínimo': 0, 'No mínimo': 1, 'OK': 2, 'Sem mínimo': 3 };
+const PILL = { 'Abaixo do mínimo': 'bad', 'No mínimo': 'warn', 'OK': 'ok', 'Sem mínimo': 'none' };
+const nomeUsuario = () => S.user ? (S.user.displayName || S.user.email) : '';
+
+function status() {
+  return S.estoque.map((r) => {
+    const q = num(r.Quantidade), m = num(r.Minimo);
+    const st = m === 0 ? 'Sem mínimo' : q < m ? 'Abaixo do mínimo' : q === m ? 'No mínimo' : 'OK';
+    return { ...r, Quantidade: q, Minimo: m, Status: st, Repor: Math.max(0, m - q), Cobertura: m > 0 ? Math.round(q / m * 100) : null };
+  }).sort((a, b) => (ORDEM[a.Status] - ORDEM[b.Status]) || ((a.Cobertura ?? 0) - (b.Cobertura ?? 0)) || String(a.Item).localeCompare(String(b.Item)));
+}
+
+// ---------- leitura ao vivo ----------
+function ouvir(nome, chave) {
+  onSnapshot(collection(db, nome), (snap) => {
+    S[chave] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    S.loaded[chave] = true; delete S.erro[chave]; render();
+  }, (err) => { S.erro[chave] = err; S.loaded[chave] = true; render(); });
+}
+ouvir('estoque', 'estoque');
+ouvir('extintores_area', 'area');
+ouvir('inventario', 'inv');
+
+let pararMov = null;
+function ouvirMov() {
+  if (pararMov) { pararMov(); pararMov = null; }
+  S.mov = [];
+  if (!S.editor) return;
+  pararMov = onSnapshot(query(collection(db, 'movimentacoes'), orderBy('data', 'desc'), limit(50)),
+    (snap) => { S.mov = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderMov(); },
+    () => { S.mov = []; renderMov(); });
+}
+
+// ---------- login ----------
+$('btnLogin').addEventListener('click', async () => {
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') aviso('Não foi possível entrar: ' + (e.message || e.code), true); }
 });
-dash.calc('resumo', {
-  inputs: ['status', 'extintores_area', 'inventario'],
-  title: 'Totais do painel',
-  description: 'Contagens e somas usadas nos cartões e na frase do topo.',
-  fn: (status, extintores, inventario) => {
-    const abaixo = status.filter((r) => r.Status === 'Abaixo do mínimo');
-    const pior = abaixo.slice().sort((a, b) => a.Cobertura - b.Cobertura)[0];
-    return [{
-      Abaixo: abaixo.length,
-      ComMinimo: status.filter((r) => r.Minimo > 0).length,
-      Repor: status.reduce((s, r) => s + r.Repor, 0),
-      ExtintoresArea: extintores.reduce((s, r) => s + (Number(r.Quantidade) || 0), 0),
-      InvComObs: inventario.filter((r) => String(r.Observacao || '').trim() !== '').length,
-      PiorItem: pior ? pior.Item : '',
-      PiorQtd: pior ? pior.Quantidade : null,
-      PiorMin: pior ? pior.Minimo : null
-    }];
+$('btnLogout').addEventListener('click', () => signOut(auth));
+
+onAuthStateChanged(auth, async (user) => {
+  S.user = user; S.editor = false;
+  if (user && user.email) {
+    try { S.editor = (await getDoc(doc(db, 'editores', user.email.toLowerCase()))).exists(); } catch { S.editor = false; }
   }
+  document.body.classList.toggle('is-editor', S.editor);
+  $('btnLogin').hidden = !!user; $('btnLogout').hidden = !user;
+  $('userInfo').textContent = user ? (nomeUsuario() + (S.editor ? ' · editor' : ' · só leitura')) : '';
+  ouvirMov(); render();
 });
-})();</script>
 
-<script>(() => {
-window.albFmt = (v) => (v == null || v === '') ? '—' : (typeof v === 'number' ? v.toLocaleString('pt-BR') : String(v));
-window.albEnc = (s) => String(s).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D');
-window.albTip = (box) => {
-  const t = document.createElement('div');
-  t.className = 'alb-tip'; t.hidden = true; box.appendChild(t);
-  return {
-    show(ev, lines) {
-      t.replaceChildren(...lines.map((l, i) => { const d = document.createElement('div'); d.textContent = l; if (i === 0) d.className = 'alb-tip-h'; return d; }));
-      t.hidden = false;
-      const r = box.getBoundingClientRect();
-      let x = ev.clientX - r.left + 12; const y = ev.clientY - r.top + 14;
-      if (x + t.offsetWidth > box.clientWidth) x = Math.max(0, ev.clientX - r.left - t.offsetWidth - 12);
-      t.style.left = x + 'px'; t.style.top = y + 'px';
-    },
-    hide() { t.hidden = true; }
-  };
-};
-window.albBars = (el, rows, o) => {
-  el.replaceChildren();
-  const wrap = document.createElement('div');
-  wrap.className = 'alb-bars'; wrap.setAttribute('role', 'img'); wrap.setAttribute('aria-label', o.aria);
-  el.appendChild(wrap);
-  const tip = window.albTip(el);
+// ---------- avisos ----------
+function aviso(msg, erro = false, ...extra) {
+  const a = $('aviso');
+  if (!msg) { a.hidden = true; a.replaceChildren(); return; }
+  a.className = 'alb-aviso' + (erro ? ' err' : '');
+  a.replaceChildren(el('span', { text: msg }), ...extra); a.hidden = false;
+}
+function avisosDoEstado() {
+  const erros = Object.values(S.erro);
+  if (erros.length) return aviso('Não foi possível ler os dados do Firebase (' + (erros[0].code || erros[0].message) + '). Confira se o Firestore foi criado e se as regras foram publicadas.', true);
+  if (S.user && !S.editor) return aviso(`Você entrou como ${S.user.email}, mas essa conta não tem permissão de edição. Para liberar, crie no Firestore o documento editores/${S.user.email.toLowerCase()}.`);
+  const vazio = S.loaded.estoque && S.loaded.inv && S.estoque.length === 0 && S.inv.length === 0;
+  if (vazio && S.editor) return aviso('O banco está vazio. Quer importar os dados da planilha de 26/11/2026?', false, el('button', { class: 'alb-btn', type: 'button', text: 'Importar dados da planilha', onclick: importar }));
+  if (vazio) return aviso('Ainda não há dados no banco. Um editor precisa entrar e importar a planilha.');
+  aviso('');
+}
+
+// ---------- gráficos ----------
+function bars(box, rows, o) {
+  box.replaceChildren();
+  const wrap = el('div', { class: 'alb-bars', role: 'img', 'aria-label': o.aria });
+  const tip = el('div', { class: 'alb-tip' }); tip.hidden = true;
+  box.append(wrap, tip);
   rows.forEach((r) => {
-    const row = document.createElement('div'); row.className = 'alb-bar-row';
-    const lbl = document.createElement('span'); lbl.className = 'alb-bar-lbl'; lbl.textContent = o.label(r);
-    const track = document.createElement('div'); track.className = 'alb-bar-track';
-    const fill = document.createElement('div'); fill.className = 'alb-bar-fill';
+    const fill = el('div', { class: 'alb-bar-fill' });
     fill.style.width = Math.max(0, Math.min(100, o.pct(r))) + '%'; fill.style.background = o.color(r);
-    track.appendChild(fill);
-    if (o.ref != null) { const ref = document.createElement('div'); ref.className = 'alb-bar-ref'; ref.style.left = o.ref + '%'; track.appendChild(ref); }
-    const val = document.createElement('span'); val.className = 'alb-bar-val'; val.textContent = o.text(r);
-    const m = o.mark(r); val.dataset.source = m.source; val.dataset.field = m.field; val.dataset.where = m.where;
-    row.append(lbl, track, val);
-    row.addEventListener('pointermove', (ev) => tip.show(ev, o.tip(r)));
-    row.addEventListener('pointerleave', () => tip.hide());
-    wrap.appendChild(row);
+    const track = el('div', { class: 'alb-bar-track' }, fill);
+    if (o.ref != null) { const ref = el('div', { class: 'alb-bar-ref' }); ref.style.left = o.ref + '%'; track.append(ref); }
+    const row = el('div', { class: 'alb-bar-row' }, el('span', { class: 'alb-bar-lbl', text: o.label(r) }), track, el('span', { class: 'alb-bar-val', text: o.text(r) }));
+    row.addEventListener('pointermove', (ev) => {
+      tip.replaceChildren(...o.tip(r).map((l, i) => el('div', { class: i ? '' : 'h', text: l }))); tip.hidden = false;
+      const b = box.getBoundingClientRect(); let x = ev.clientX - b.left + 12;
+      if (x + tip.offsetWidth > box.clientWidth) x = Math.max(0, ev.clientX - b.left - tip.offsetWidth - 12);
+      tip.style.left = x + 'px'; tip.style.top = (ev.clientY - b.top + 14) + 'px';
+    });
+    row.addEventListener('pointerleave', () => { tip.hidden = true; });
+    wrap.append(row);
   });
-};
-})();</script>
-
-<script>(() => {
-const resumoField = (name, field, opts = {}) => dash.draw(name, (el) => {
-  const d = dash.data('resumo');
-  if (d.status !== 'loading') el.classList.remove('dash-skeleton');
-  el.textContent = d.status === 'ok' && d.data[0] ? window.albFmt(d.data[0][field]) : '—';
-});
-resumoField('k_abaixo', 'Abaixo');
-resumoField('k_repor', 'Repor');
-resumoField('k_area', 'ExtintoresArea');
-resumoField('k_obs', 'InvComObs');
-resumoField('f_abaixo', 'Abaixo');
-resumoField('f_total', 'ComMinimo');
-resumoField('f_pior', 'PiorItem');
-resumoField('f_piorq', 'PiorQtd');
-resumoField('f_piorm', 'PiorMin');
-
-dash.onData(() => {
-  const d = dash.data('resumo');
-  if (d.status !== 'ok' || !d.data[0]) return;
-  const temAlerta = d.data[0].Abaixo > 0;
-  document.querySelectorAll('#resumo-frase [data-variant="alerta"]').forEach((e) => { e.hidden = !temAlerta; });
-  document.querySelectorAll('#resumo-frase [data-variant="ok"]').forEach((e) => { e.hidden = temAlerta; });
-});
-})();</script>
-
-<script>(() => {
+}
 const corStatus = (s) => s === 'Abaixo do mínimo' ? 'var(--color-bad)' : s === 'No mínimo' ? 'var(--color-warn)' : 'var(--alb-navy-2)';
 
-dash.draw('g_cobertura', (el) => {
-  const d = dash.data('status');
-  if (d.status === 'error') { el.replaceChildren(); const p = document.createElement('p'); p.className = 'alb-err'; p.textContent = 'Não foi possível carregar o estoque.'; el.appendChild(p); return; }
-  if (d.status !== 'ok') { el.textContent = '—'; return; }
-  const rows = d.data.filter((r) => r.Minimo > 0);
-  window.albBars(el, rows, {
-    aria: 'Barras horizontais: estoque de cada item como porcentagem do mínimo',
-    label: (r) => r.Item,
-    pct: (r) => r.Cobertura / 2,
-    ref: 50,
-    color: (r) => corStatus(r.Status),
-    text: (r) => `${window.albFmt(r.Quantidade)} / ${window.albFmt(r.Minimo)}`,
-    mark: (r) => ({source: 'status', field: 'Quantidade', where: 'Item=' + window.albEnc(r.Item)}),
-    tip: (r) => [r.Item, `Estoque: ${window.albFmt(r.Quantidade)} · Mínimo: ${window.albFmt(r.Minimo)}`, `${r.Cobertura}% do mínimo · ${r.Status}`, r.Repor > 0 ? `Repor: ${window.albFmt(r.Repor)}` : 'Nada a repor']
-  });
-});
+// ---------- render ----------
+function render() {
+  avisosDoEstado();
+  const st = status();
+  const abaixo = st.filter((r) => r.Status === 'Abaixo do mínimo');
+  const comMin = st.filter((r) => r.Minimo > 0);
 
-dash.draw('g_semmin', (el) => {
-  const d = dash.data('status');
-  if (d.status !== 'ok') { el.textContent = '—'; return; }
-  const n = d.data.filter((r) => r.Minimo === 0).map((r) => r.Item);
-  el.textContent = n.length ? n.join(', ') + '.' : 'nenhum.';
-});
+  // resumo
+  if (S.loaded.estoque) {
+    const frase = $('frase'); frase.replaceChildren();
+    if (!comMin.length) frase.textContent = 'Nenhum item com mínimo definido ainda.';
+    else if (!abaixo.length) frase.textContent = 'Todos os itens com mínimo definido estão no mínimo ou acima dele.';
+    else {
+      const pior = abaixo.slice().sort((a, b) => a.Cobertura - b.Cobertura)[0];
+      frase.append(el('b', { class: 'bad', text: fmt(abaixo.length) }), ` de ${fmt(comMin.length)} itens com mínimo definido estão abaixo do mínimo. O mais crítico é `,
+        el('b', { text: pior.Item }), `, com ${fmt(pior.Quantidade)} unidades para um mínimo de ${fmt(pior.Minimo)}.`);
+    }
+    $('k_abaixo').textContent = fmt(abaixo.length);
+    $('k_repor').textContent = fmt(st.reduce((s, r) => s + r.Repor, 0));
+  }
+  if (S.loaded.area) $('k_area').textContent = fmt(S.area.reduce((s, r) => s + num(r.Quantidade), 0));
+  if (S.loaded.inv) $('k_obs').textContent = fmt(S.inv.filter((r) => String(r.Observacao || '').trim()).length);
 
-dash.draw('g_area', (el) => {
-  const d = dash.data('extintores_area');
-  if (d.status === 'error') { el.replaceChildren(); const p = document.createElement('p'); p.className = 'alb-err'; p.textContent = 'Não foi possível carregar os extintores em área.'; el.appendChild(p); return; }
-  if (d.status !== 'ok') { el.textContent = '—'; return; }
-  const rows = d.data.map((r) => ({Tipo: r.Tipo, Q: Number(r.Quantidade) || 0})).sort((a, b) => b.Q - a.Q);
-  const max = d3.max(rows, (r) => r.Q) || 1;
-  const total = d3.sum(rows, (r) => r.Q) || 1;
-  window.albBars(el, rows, {
-    aria: 'Barras horizontais: quantidade de extintores em área por tipo',
-    label: (r) => r.Tipo,
-    pct: (r) => r.Q / max * 100,
-    color: () => 'var(--alb-navy-2)',
-    text: (r) => window.albFmt(r.Q),
-    mark: (r) => ({source: 'extintores_area', field: 'Quantidade', where: 'Tipo=' + window.albEnc(r.Tipo)}),
-    tip: (r) => [`Extintor ${r.Tipo}`, `${window.albFmt(r.Q)} em área`, `${(r.Q / total * 100).toLocaleString('pt-BR', {maximumFractionDigits: 1})}% do total`]
-  });
-});
-})();</script>
+  // gráfico cobertura
+  if (S.loaded.estoque) {
+    bars($('g_cobertura'), comMin, {
+      aria: 'Estoque de cada item como porcentagem do mínimo',
+      label: (r) => r.Item, pct: (r) => r.Cobertura / 2, ref: 50, color: (r) => corStatus(r.Status),
+      text: (r) => `${fmt(r.Quantidade)} / ${fmt(r.Minimo)}`,
+      tip: (r) => [r.Item, `Estoque: ${fmt(r.Quantidade)} · Mínimo: ${fmt(r.Minimo)}`, `${r.Cobertura}% do mínimo · ${r.Status}`, r.Repor ? `Repor: ${fmt(r.Repor)}` : 'Nada a repor']
+    });
+    const sem = st.filter((r) => r.Minimo === 0).map((r) => r.Item);
+    $('g_semmin').textContent = sem.length ? sem.join(', ') + '.' : 'nenhum.';
+  }
+  // gráfico área
+  if (S.loaded.area) {
+    const rows = S.area.map((r) => ({ ...r, Q: num(r.Quantidade) })).sort((a, b) => b.Q - a.Q);
+    const max = Math.max(1, ...rows.map((r) => r.Q)), total = rows.reduce((s, r) => s + r.Q, 0) || 1;
+    bars($('g_area'), rows, {
+      aria: 'Quantidade de extintores em área por tipo',
+      label: (r) => r.Tipo, pct: (r) => r.Q / max * 100, color: () => 'var(--alb-navy-2)', text: (r) => fmt(r.Q),
+      tip: (r) => [`Extintor ${r.Tipo}`, `${fmt(r.Q)} em área`, `${(r.Q / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do total`]
+    });
+  }
 
-<script>(() => {
-const pillCls = {'Abaixo do mínimo': 'bad', 'No mínimo': 'warn', 'OK': 'ok', 'Sem mínimo': 'none'};
-const td = (txt, cls) => { const c = document.createElement('td'); c.textContent = txt; if (cls) c.className = cls; return c; };
-const msgRow = (tb, n, txt, cls) => { const tr = document.createElement('tr'); const c = td(txt, cls); c.colSpan = n; tr.appendChild(c); tb.replaceChildren(tr); };
-window.albTd = td; window.albMsg = msgRow;
+  // tabela estoque
+  if (S.loaded.estoque) {
+    const tb = $('t_estoque');
+    if (!st.length) tb.replaceChildren(el('tr', {}, el('td', { colspan: 6, text: 'Nenhum item cadastrado.' })));
+    else tb.replaceChildren(...st.map((r) => el('tr', { class: r.Status === 'Abaixo do mínimo' ? 'bad' : r.Status === 'No mínimo' ? 'warn' : '' },
+      el('td', { text: r.Item }), el('td', { class: 'num', text: fmt(r.Quantidade) }), el('td', { class: 'num', text: r.Minimo ? fmt(r.Minimo) : '—' }),
+      el('td', {}, el('span', { class: 'alb-pill ' + PILL[r.Status], text: r.Status })), el('td', { class: 'num', text: r.Repor ? fmt(r.Repor) : '—' }),
+      el('td', { class: 'acts so-editor' },
+        el('button', { class: 'alb-btn mini in', type: 'button', text: '+ Entrada', onclick: () => movimentar(r, 'Entrada') }),
+        el('button', { class: 'alb-btn mini out', type: 'button', text: '− Saída', onclick: () => movimentar(r, 'Saída') }),
+        el('button', { class: 'alb-btn mini sec', type: 'button', text: 'Mínimo', onclick: () => editarMinimo(r) })))));
+  }
 
-dash.draw('t_estoque', (tb) => {
-  const d = dash.data('status');
-  if (d.status === 'error') { msgRow(tb, 5, 'Não foi possível carregar o estoque.', 'alb-err'); return; }
-  if (d.status !== 'ok') { msgRow(tb, 5, '—'); return; }
-  tb.replaceChildren(...d.data.map((r) => {
-    const tr = document.createElement('tr');
-    if (r.Status === 'Abaixo do mínimo') tr.className = 'is-bad';
-    else if (r.Status === 'No mínimo') tr.className = 'is-warn';
-    const st = document.createElement('td'); const p = document.createElement('span'); p.className = 'alb-pill ' + pillCls[r.Status]; p.textContent = r.Status; st.appendChild(p);
-    tr.append(td(r.Item), td(window.albFmt(r.Quantidade), 'num'), td(r.Minimo ? window.albFmt(r.Minimo) : '—', 'num'), st, td(r.Repor ? window.albFmt(r.Repor) : '—', 'num'));
-    return tr;
-  }));
-});
-})();</script>
+  renderInv();
+  renderMov();
+}
 
-<script>(() => {
-window.albInv = window.albInv || {cat: '', q: '', soObs: false};
-const td = (...a) => window.albTd(...a), msgRow = (...a) => window.albMsg(...a);
-const flag = /danific|falta|defeito|problema/i;
-
-dash.draw('inv_cat', (sel) => {
-  const d = dash.data('inventario');
-  const cats = d.status === 'ok' ? Array.from(new Set(d.data.map((r) => r.Categoria))) : [];
+function renderInv() {
+  if (!S.loaded.inv) return;
+  const sel = $('f_cat'), atual = sel.value;
+  const cats = Array.from(new Set(S.inv.map((r) => r.Categoria).filter(Boolean))).sort();
   sel.replaceChildren(new Option('Todas as categorias', ''), ...cats.map((c) => new Option(c, c)));
-  sel.value = window.albInv.cat;
-  sel.onchange = () => { window.albInv.cat = sel.value; dash.draw('inv_tabela'); dash.draw('inv_count'); };
-});
+  sel.value = cats.includes(atual) ? atual : '';
+  const q = $('f_q').value.trim().toLowerCase(), soObs = $('f_obs').checked, cat = sel.value;
+  const ordemCat = (c) => ['Caminhão CO-91703', 'Materiais de Resgate', 'Materiais de Captura', 'EPI de Combate'].indexOf(c);
+  const rows = S.inv.filter((r) => (!cat || r.Categoria === cat) && (!soObs || String(r.Observacao || '').trim())
+    && (!q || `${r.Equipamento} ${r.Localizacao} ${r.Observacao}`.toLowerCase().includes(q)))
+    .sort((a, b) => (ordemCat(a.Categoria) - ordemCat(b.Categoria)) || (num(a.ordem) - num(b.ordem)) || String(a.Equipamento).localeCompare(String(b.Equipamento)));
+  $('inv_count').textContent = `${rows.length.toLocaleString('pt-BR')} linhas`;
+  const tb = $('t_inv');
+  if (!rows.length) { tb.replaceChildren(el('tr', {}, el('td', { colspan: 6, text: S.inv.length ? 'Nenhum item com esses filtros.' : 'Nenhum equipamento cadastrado.' }))); return; }
+  tb.replaceChildren(...rows.map((r) => el('tr', { class: flag.test(r.Observacao || '') ? 'flag' : '' },
+    el('td', { text: r.Categoria || '' }), el('td', { text: r.Equipamento || '' }), el('td', { class: 'num', text: fmt(num(r.Quantidade)) }),
+    el('td', { text: r.Localizacao || '—' }), el('td', { class: 'obs', text: r.Observacao || '' }),
+    el('td', { class: 'acts so-editor' }, el('button', { class: 'alb-btn mini sec', type: 'button', text: 'Editar', onclick: () => editarInv(r) })))));
+}
+['f_cat', 'f_q', 'f_obs'].forEach((id) => $(id).addEventListener(id === 'f_q' ? 'input' : 'change', renderInv));
 
-document.querySelectorAll('.alb-busca').forEach((i) => i.addEventListener('input', () => { window.albInv.q = i.value.trim().toLowerCase(); dash.draw('inv_tabela'); dash.draw('inv_count'); }));
-document.querySelectorAll('.alb-soobs').forEach((i) => i.addEventListener('change', () => { window.albInv.soObs = i.checked; dash.draw('inv_tabela'); dash.draw('inv_count'); }));
-
-window.albInvRows = () => {
-  const d = dash.data('inventario');
-  if (d.status !== 'ok') return null;
-  const f = window.albInv;
-  return d.data.filter((r) => (!f.cat || r.Categoria === f.cat)
-    && (!f.soObs || String(r.Observacao || '').trim() !== '')
-    && (!f.q || `${r.Equipamento} ${r.Localizacao} ${r.Observacao}`.toLowerCase().includes(f.q)));
-};
-
-dash.draw('inv_count', (el) => {
-  const rows = window.albInvRows();
-  el.textContent = rows ? `${rows.length.toLocaleString('pt-BR')} linhas` : '';
-});
-
-dash.draw('inv_tabela', (tb) => {
-  const d = dash.data('inventario');
-  if (d.status === 'error') { msgRow(tb, 5, 'Não foi possível carregar o inventário.', 'alb-err'); return; }
-  const rows = window.albInvRows();
-  if (!rows) { msgRow(tb, 5, '—'); return; }
-  if (!rows.length) { msgRow(tb, 5, 'Nenhum item com esses filtros.'); return; }
-  tb.replaceChildren(...rows.map((r) => {
-    const tr = document.createElement('tr');
-    tr.dataset.key = window.albEnc(r.ID);
-    if (flag.test(r.Observacao || '')) tr.className = 'is-flag';
-    tr.append(td(r.Categoria), td(r.Equipamento), td(window.albFmt(Number(r.Quantidade)), 'num'), td(r.Localizacao || '—'), td(r.Observacao || '', 'obs'));
-    return tr;
+function renderMov() {
+  const tb = $('t_mov');
+  if (!S.editor) { tb.replaceChildren(); return; }
+  if (!S.mov.length) { tb.replaceChildren(el('tr', {}, el('td', { colspan: 7, text: 'Nenhuma movimentação registrada ainda.' }))); return; }
+  const cls = { 'Entrada': 'in', 'Saída': 'out' };
+  tb.replaceChildren(...S.mov.map((m) => {
+    const d = m.data && m.data.toDate ? m.data.toDate() : null;
+    return el('tr', {},
+      el('td', { text: d ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '…' }),
+      el('td', {}, el('span', { class: 'alb-pill ' + (cls[m.tipo] || 'adj'), text: m.tipo || '' })),
+      el('td', { text: m.item || '' }), el('td', { class: 'num', text: m.quantidade != null ? fmt(m.quantidade) : '—' }),
+      el('td', { class: 'num', text: m.antes != null ? `${fmt(m.antes)} → ${fmt(m.depois)}` : '—' }),
+      el('td', { text: m.obs || '' }), el('td', { text: m.usuario || '' }));
   }));
-});
-})();</script>
+}
 
-<p style="text-align:center;font:12px Arial;color:var(--color-fg-muted)">Dados da planilha Inventários dos bombeiros – atualizado em 26/11/2026</p>
-</body></html>
+// ---------- diálogo ----------
+let dlgSave = null;
+function dialogo(titulo, campos, onSave, okTxt = 'Salvar') {
+  $('dlgTitle').textContent = titulo; $('dlgErr').textContent = ''; $('dlgOk').textContent = okTxt; $('dlgOk').disabled = false;
+  const body = $('dlgBody'); body.replaceChildren();
+  for (const c of campos) {
+    if (c.node) { body.append(c.node); continue; }
+    let input;
+    if (c.type === 'select') { input = el('select', { name: c.name }); (c.options || []).forEach((o) => input.append(new Option(o, o))); input.value = c.value ?? ''; }
+    else if (c.type === 'textarea') { input = el('textarea', { name: c.name, rows: 2 }); input.value = c.value ?? ''; }
+    else { input = el('input', { name: c.name, type: c.type || 'text' }); if (c.min != null) input.min = c.min; if (c.list) input.setAttribute('list', c.list); input.value = c.value ?? ''; }
+    body.append(el('label', {}, c.label, input));
+  }
+  dlgSave = onSave; $('dlg').showModal();
+  const first = body.querySelector('input,select,textarea'); if (first) first.focus();
+}
+$('dlgCancel').addEventListener('click', () => $('dlg').close());
+$('dlgForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const vals = Object.fromEntries(new FormData($('dlgForm')).entries());
+  $('dlgOk').disabled = true; $('dlgErr').textContent = '';
+  try { await dlgSave(vals); $('dlg').close(); }
+  catch (err) { $('dlgErr').textContent = err.message || String(err); $('dlgOk').disabled = false; }
+});
+const inteiro = (v, nome, min = 0) => { const n = Number(String(v).replace(',', '.')); if (!Number.isInteger(n) || n < min) throw new Error(`${nome}: informe um número inteiro${min > 0 ? ' maior que zero' : ' (0 ou mais)'}.`); return n; };
+const quem = () => ({ usuario: nomeUsuario(), email: S.user ? S.user.email : '' });
+
+// ---------- ações ----------
+function movimentar(r, tipo) {
+  dialogo(`${tipo} – ${r.Item}`, [
+    { node: el('p', { class: 'alb-note', text: `Estoque atual: ${fmt(r.Quantidade)} · Mínimo: ${r.Minimo ? fmt(r.Minimo) : '—'}` }) },
+    { name: 'qtd', label: 'Quantidade', type: 'number', min: 1, value: '' },
+    { name: 'obs', label: tipo === 'Entrada' ? 'Observação (ex.: nº da NF, fornecedor)' : 'Observação (ex.: destino, ocorrência)', type: 'textarea' }
+  ], async (v) => {
+    const q = inteiro(v.qtd, 'Quantidade', 1);
+    await runTransaction(db, async (tx) => {
+      const ref = doc(db, 'estoque', r.id); const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('Item não encontrado.');
+      const antes = num(snap.data().Quantidade), depois = tipo === 'Entrada' ? antes + q : antes - q;
+      if (depois < 0) throw new Error(`Saída maior que o estoque atual (${fmt(antes)}).`);
+      tx.update(ref, { Quantidade: depois, atualizadoEm: serverTimestamp(), atualizadoPor: nomeUsuario() });
+      tx.set(doc(collection(db, 'movimentacoes')), { tipo, item: r.Item, itemId: r.id, quantidade: q, antes, depois, obs: v.obs || '', ...quem(), data: serverTimestamp() });
+    });
+  }, tipo === 'Entrada' ? 'Registrar entrada' : 'Registrar saída');
+}
+
+function editarMinimo(r) {
+  dialogo(`Mínimo – ${r.Item}`, [{ name: 'min', label: 'Estoque mínimo (0 = sem alerta)', type: 'number', min: 0, value: r.Minimo }], async (v) => {
+    const m = inteiro(v.min, 'Mínimo');
+    const b = writeBatch(db);
+    b.update(doc(db, 'estoque', r.id), { Minimo: m, atualizadoEm: serverTimestamp(), atualizadoPor: nomeUsuario() });
+    b.set(doc(collection(db, 'movimentacoes')), { tipo: 'Ajuste de mínimo', item: r.Item, itemId: r.id, quantidade: null, antes: r.Minimo, depois: m, obs: '', ...quem(), data: serverTimestamp() });
+    await b.commit();
+  });
+}
+
+$('btnNovoEst').addEventListener('click', () => {
+  dialogo('Novo item de estoque', [
+    { name: 'item', label: 'Nome do item (ex.: Extintor PQS 06KG)' },
+    { name: 'qtd', label: 'Quantidade atual', type: 'number', min: 0, value: 0 },
+    { name: 'min', label: 'Estoque mínimo', type: 'number', min: 0, value: 0 }
+  ], async (v) => {
+    const nome = String(v.item || '').trim(); if (!nome) throw new Error('Informe o nome do item.');
+    const q = inteiro(v.qtd, 'Quantidade'), m = inteiro(v.min, 'Mínimo');
+    const id = slug(nome);
+    if (S.estoque.some((r) => r.id === id)) throw new Error('Já existe um item com esse nome.');
+    const b = writeBatch(db);
+    b.set(doc(db, 'estoque', id), { Item: nome, Quantidade: q, Minimo: m, atualizadoEm: serverTimestamp(), atualizadoPor: nomeUsuario() });
+    b.set(doc(collection(db, 'movimentacoes')), { tipo: 'Novo item', item: nome, itemId: id, quantidade: q, antes: 0, depois: q, obs: '', ...quem(), data: serverTimestamp() });
+    await b.commit();
+  });
+});
+
+function editarInv(r) {
+  dialogo(`Editar – ${r.Equipamento}`, [
+    { node: el('p', { class: 'alb-note', text: r.Categoria || '' }) },
+    { name: 'qtd', label: 'Quantidade', type: 'number', min: 0, value: num(r.Quantidade) },
+    { name: 'loc', label: 'Localização', value: r.Localizacao || '' },
+    { name: 'obs', label: 'Observação', type: 'textarea', value: r.Observacao || '' }
+  ], async (v) => {
+    const q = inteiro(v.qtd, 'Quantidade');
+    const b = writeBatch(db);
+    b.update(doc(db, 'inventario', r.id), { Quantidade: q, Localizacao: String(v.loc || '').trim(), Observacao: String(v.obs || '').trim(), atualizadoEm: serverTimestamp(), atualizadoPor: nomeUsuario() });
+    b.set(doc(collection(db, 'movimentacoes')), { tipo: 'Edição inventário', item: r.Equipamento, itemId: r.id, quantidade: null, antes: num(r.Quantidade), depois: q, obs: String(v.obs || '').trim(), ...quem(), data: serverTimestamp() });
+    await b.commit();
+  });
+}
+
+$('btnNovoInv').addEventListener('click', () => {
+  const cats = Array.from(new Set(S.inv.map((r) => r.Categoria).filter(Boolean)));
+  dialogo('Novo equipamento', [
+    { name: 'cat', label: 'Categoria', type: 'select', options: cats.length ? cats : ['Caminhão CO-91703', 'Materiais de Resgate', 'Materiais de Captura', 'EPI de Combate'] },
+    { name: 'eq', label: 'Equipamento' },
+    { name: 'qtd', label: 'Quantidade', type: 'number', min: 0, value: 1 },
+    { name: 'loc', label: 'Localização' },
+    { name: 'obs', label: 'Observação', type: 'textarea' }
+  ], async (v) => {
+    const eq = String(v.eq || '').trim(); if (!eq) throw new Error('Informe o equipamento.');
+    const q = inteiro(v.qtd, 'Quantidade');
+    const ref = doc(collection(db, 'inventario'));
+    const b = writeBatch(db);
+    b.set(ref, { Categoria: v.cat, Equipamento: eq, Quantidade: q, Localizacao: String(v.loc || '').trim(), Observacao: String(v.obs || '').trim(), ordem: 9999, atualizadoEm: serverTimestamp(), atualizadoPor: nomeUsuario() });
+    b.set(doc(collection(db, 'movimentacoes')), { tipo: 'Novo equipamento', item: eq, itemId: ref.id, quantidade: q, antes: 0, depois: q, obs: '', ...quem(), data: serverTimestamp() });
+    await b.commit();
+  });
+});
+
+$('btnEditArea').addEventListener('click', () => {
+  const rows = S.area.slice().sort((a, b) => String(a.Tipo).localeCompare(String(b.Tipo)));
+  const grid = el('div', { class: 'grid' });
+  rows.forEach((r) => { const i = el('input', { type: 'number', min: 0, name: 'a_' + r.id }); i.value = num(r.Quantidade); grid.append(el('span', { text: r.Tipo }), i); });
+  dialogo('Extintores em área', [{ node: grid }], async (v) => {
+    const b = writeBatch(db); let mudou = 0;
+    rows.forEach((r) => {
+      const n = inteiro(v['a_' + r.id], r.Tipo);
+      if (n !== num(r.Quantidade)) {
+        mudou++;
+        b.update(doc(db, 'extintores_area', r.id), { Quantidade: n, atualizadoEm: serverTimestamp(), atualizadoPor: nomeUsuario() });
+        b.set(doc(collection(db, 'movimentacoes')), { tipo: 'Extintores em área', item: 'Extintor ' + r.Tipo, itemId: r.id, quantidade: null, antes: num(r.Quantidade), depois: n, obs: '', ...quem(), data: serverTimestamp() });
+      }
+    });
+    if (mudou) await b.commit();
+  });
+});
+
+async function importar() {
+  const botao = document.querySelector('#aviso button'); if (botao) { botao.disabled = true; botao.textContent = 'Importando…'; }
+  try {
+    const dados = await (await fetch('dados-iniciais.json', { cache: 'no-store' })).json();
+    const b = writeBatch(db);
+    dados.estoque.forEach((r) => b.set(doc(db, 'estoque', slug(r.Item)), { Item: r.Item, Quantidade: num(r.Quantidade), Minimo: num(r.Minimo) }));
+    dados.extintores_area.forEach((r) => b.set(doc(db, 'extintores_area', slug(r.Tipo)), { Tipo: r.Tipo, Quantidade: num(r.Quantidade) }));
+    dados.inventario.forEach((r, i) => b.set(doc(db, 'inventario', 'inv-' + String(i + 1).padStart(3, '0')), { Categoria: r.Categoria, Equipamento: r.Equipamento, Quantidade: num(r.Quantidade), Localizacao: r.Localizacao || '', Observacao: r.Observacao || '', ordem: i + 1 }));
+    b.set(doc(collection(db, 'movimentacoes')), { tipo: 'Importação', item: 'Planilha Inventários dos bombeiros (26/11/2026)', quantidade: null, obs: `${dados.estoque.length} itens de estoque, ${dados.extintores_area.length} tipos de extintor, ${dados.inventario.length} equipamentos`, ...quem(), data: serverTimestamp() });
+    await b.commit();
+  } catch (e) {
+    aviso('A importação falhou: ' + (e.message || e.code), true);
+  }
+}
+</script>
+</body>
+</html>
