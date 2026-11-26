@@ -92,6 +92,23 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
 .dlg .grid{ display:grid; grid-template-columns:1fr 90px; gap:6px 10px; align-items:center; font-size:13px; }
 .foot{ text-align:center; font-size:12px; color:var(--color-fg-muted); }
 
+/* ---------- rosca e colunas ---------- */
+.g-rosca{ display:flex; align-items:center; gap:24px; flex-wrap:wrap; min-height:160px; }
+.g-rosca svg{ width:150px; height:150px; flex:none; }
+.g-rosca .centro-n{ font-family:var(--serif); font-size:26px; fill:var(--color-fg); }
+.g-rosca .centro-l{ font-size:9px; fill:var(--color-fg-muted); }
+.rosca-leg{ display:flex; flex-direction:column; gap:8px; font-size:13px; flex:1; min-width:170px; }
+.rosca-leg div{ display:flex; align-items:center; gap:8px; }
+.rosca-leg i{ width:12px; height:12px; border-radius:3px; flex:none; }
+.rosca-leg b{ margin-left:auto; font-variant-numeric:tabular-nums; }
+.g-colunas{ position:relative; display:flex; align-items:flex-end; gap:10px; height:220px; padding-top:18px; border-bottom:1px solid var(--color-border-line); }
+.g-mes{ flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; }
+.g-par{ flex:1; display:flex; align-items:flex-end; justify-content:center; gap:4px; }
+.g-col{ width:min(28px,40%); border-radius:4px 4px 0 0; position:relative; }
+.g-col span{ position:absolute; bottom:100%; left:50%; transform:translateX(-50%); font-size:11.5px; font-variant-numeric:tabular-nums; white-space:nowrap; padding-bottom:2px; }
+.g-meses-lbl{ display:flex; gap:10px; margin-top:6px; }
+.g-meses-lbl span{ flex:1; text-align:center; font-size:12px; color:var(--color-fg-muted); }
+
 /* ---------- layout com menu lateral ---------- */
 body{ padding:0; }
 .so-ativo-flex{ display:none !important; }
@@ -223,6 +240,24 @@ body.is-admin .menu button.so-admin{ display:flex !important; }
           <div class="alb-chart" id="g_area"></div>
         </div>
       </div>
+      <div class="alb-grid2">
+        <div class="alb-card">
+          <h2>Situação dos itens do estoque</h2>
+          <p class="alb-note">Quantos itens estão abaixo, no mínimo, acima do mínimo ou sem mínimo definido.</p>
+          <div class="g-rosca" id="g_status"></div>
+        </div>
+        <div class="alb-card">
+          <h2>Inventário por categoria</h2>
+          <p class="alb-note">Total de peças em cada categoria. Passe o mouse para ver quantos itens têm observação.</p>
+          <div class="alb-chart" id="g_cat" style="min-height:120px"></div>
+        </div>
+      </div>
+      <div class="alb-card">
+        <h2>Entradas × saídas – últimos 6 meses</h2>
+        <p class="alb-note">Unidades movimentadas por mês, somando todos os itens do estoque.</p>
+        <div class="alb-legend"><span><i style="background:var(--color-ok)"></i>Entradas</span><span><i style="background:var(--color-bad)"></i>Saídas</span></div>
+        <div class="g-colunas" id="g_meses"></div>
+      </div>
     </section>
 
     <!-- ESTOQUE -->
@@ -341,7 +376,7 @@ const emailDaMatricula = (m) => `${String(m).trim().toLowerCase()}@${DOMINIO_LOG
 const matriculaValida = (m) => /^[0-9A-Za-z]{3,20}$/.test(String(m).trim());
 
 // ---------- estado ----------
-const S = { estoque: [], area: [], inv: [], mov: [], entradas: [], entradasOk: false, usuarios: [], loaded: {}, erro: {}, user: null, perfil: null, perfilLido: false, ativo: false, editor: false, admin: false, setup: null };
+const S = { estoque: [], area: [], inv: [], mov: [], entradas: [], entradasOk: false, mov6: [], mov6Ok: false, usuarios: [], loaded: {}, erro: {}, user: null, perfil: null, perfilLido: false, ativo: false, editor: false, admin: false, setup: null };
 const $ = (id) => document.getElementById(id);
 const fmt = (v) => (v == null || v === '') ? '—' : (typeof v === 'number' ? v.toLocaleString('pt-BR') : String(v));
 const num = (v) => Number(v) || 0;
@@ -468,6 +503,83 @@ function renderEntradas() {
   });
 }
 
+// ---------- entradas × saídas (6 meses) ----------
+let pararMov6 = null;
+const seisMeses = () => { const h = new Date(); return Array.from({ length: 6 }, (_, i) => new Date(h.getFullYear(), h.getMonth() - 5 + i, 1)); };
+function ouvirMov6() {
+  if (pararMov6) { pararMov6(); pararMov6 = null; }
+  S.mov6 = []; S.mov6Ok = false;
+  if (!S.ativo) return renderMeses();
+  const ini = seisMeses()[0];
+  pararMov6 = onSnapshot(query(collection(db, 'movimentacoes'), where('data', '>=', Timestamp.fromDate(ini))),
+    (snap) => { S.mov6 = snap.docs.map((d) => d.data()).filter((m) => (m.tipo === 'Entrada' || m.tipo === 'Saída') && m.data && m.data.toDate && m.data.toDate() >= ini); S.mov6Ok = true; renderMeses(); },
+    () => { S.mov6 = []; S.mov6Ok = 'erro'; renderMeses(); });
+  renderMeses();
+}
+function renderMeses() {
+  const box = $('g_meses'); if (!box) return;
+  box.replaceChildren(); const lbl = box.nextElementSibling && box.nextElementSibling.classList.contains('g-meses-lbl') ? box.nextElementSibling : null;
+  if (lbl) lbl.remove();
+  if (!S.ativo) return;
+  if (S.mov6Ok === 'erro') { box.append(el('p', { class: 'alb-err', text: 'Não foi possível carregar as movimentações.' })); return; }
+  if (!S.mov6Ok) { box.append(el('p', { class: 'alb-note', text: 'Carregando…' })); return; }
+  const meses = seisMeses().map((d) => ({ d, ent: 0, sai: 0, nE: 0, nS: 0 }));
+  S.mov6.forEach((m) => {
+    const dt = m.data.toDate(), k = meses.find((x) => x.d.getFullYear() === dt.getFullYear() && x.d.getMonth() === dt.getMonth());
+    if (!k) return;
+    if (m.tipo === 'Entrada') { k.ent += num(m.quantidade); k.nE++; } else { k.sai += num(m.quantidade); k.nS++; }
+  });
+  const max = Math.max(1, ...meses.map((x) => Math.max(x.ent, x.sai)));
+  const tip = el('div', { class: 'alb-tip' }); tip.hidden = true;
+  const nomeMes = (d) => `${MESES[d.getMonth()]}/${d.getFullYear()}`;
+  meses.forEach((x) => {
+    const col = (v, cor, rot, n) => {
+      const c = el('div', { class: 'g-col' }, el('span', { text: v ? fmt(v) : '' }));
+      c.style.height = v ? `max(2px, ${v / max * 100}%)` : '0'; c.style.background = cor;
+      c.addEventListener('pointermove', (ev) => {
+        tip.replaceChildren(el('div', { class: 'h', text: nomeMes(x.d) }), el('div', { text: `${rot}: ${fmt(v)} unidades` }), el('div', { text: `${fmt(n)} lançamento${n === 1 ? '' : 's'}` }));
+        tip.hidden = false; const b = box.getBoundingClientRect(); let l = ev.clientX - b.left + 12;
+        if (l + tip.offsetWidth > box.clientWidth) l = Math.max(0, ev.clientX - b.left - tip.offsetWidth - 12);
+        tip.style.left = l + 'px'; tip.style.top = Math.max(0, ev.clientY - b.top - 50) + 'px';
+      });
+      c.addEventListener('pointerleave', () => { tip.hidden = true; });
+      return c;
+    };
+    box.append(el('div', { class: 'g-mes' }, el('div', { class: 'g-par' }, col(x.ent, 'var(--color-ok)', 'Entradas', x.nE), col(x.sai, 'var(--color-bad)', 'Saídas', x.nS))));
+  });
+  box.append(tip);
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', 'Entradas e saídas por mês: ' + meses.map((x) => `${nomeMes(x.d)} ${x.ent} entradas e ${x.sai} saídas`).join('; '));
+  box.after(el('div', { class: 'g-meses-lbl' }, ...meses.map((x) => el('span', { text: `${MESES[x.d.getMonth()].slice(0, 3)}/${String(x.d.getFullYear()).slice(2)}` }))));
+}
+
+// ---------- rosca de situação ----------
+function rosca(box, partes, centroN, centroL) {
+  const total = partes.reduce((s, p) => s + p.v, 0);
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 120 120'); svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', partes.map((p) => `${p.nome}: ${p.v}`).join(', '));
+  const R = 46, C = 2 * Math.PI * R; let acc = 0;
+  const base = document.createElementNS(NS, 'circle');
+  Object.entries({ cx: 60, cy: 60, r: R, fill: 'none', 'stroke-width': 16 }).forEach(([k, v]) => base.setAttribute(k, v));
+  base.style.stroke = 'var(--alb-tint)'; svg.append(base);
+  partes.forEach((p) => {
+    if (!p.v || !total) return;
+    const c = document.createElementNS(NS, 'circle'), len = p.v / total * C;
+    Object.entries({ cx: 60, cy: 60, r: R, fill: 'none', 'stroke-width': 16, 'stroke-dasharray': `${len} ${C - len}`, 'stroke-dashoffset': -acc, transform: 'rotate(-90 60 60)' }).forEach(([k, v]) => c.setAttribute(k, v));
+    c.style.stroke = p.cor; const t = document.createElementNS(NS, 'title'); t.textContent = `${p.nome}: ${p.v}`; c.append(t);
+    svg.append(c); acc += len;
+  });
+  const tn = document.createElementNS(NS, 'text'); Object.entries({ x: 60, y: 62, 'text-anchor': 'middle', class: 'centro-n' }).forEach(([k, v]) => tn.setAttribute(k, v)); tn.textContent = centroN;
+  const tl = document.createElementNS(NS, 'text'); Object.entries({ x: 60, y: 76, 'text-anchor': 'middle', class: 'centro-l' }).forEach(([k, v]) => tl.setAttribute(k, v)); tl.textContent = centroL;
+  svg.append(tn, tl);
+  const leg = el('div', { class: 'rosca-leg' }, ...partes.map((p) => {
+    const i = el('i'); i.style.background = p.cor;
+    return el('div', {}, i, el('span', { text: p.nome }), el('b', { text: `${fmt(p.v)}${total ? ` (${Math.round(p.v / total * 100)}%)` : ''}` }));
+  }));
+  box.replaceChildren(svg, leg);
+}
+
 // ---------- login (matrícula + senha) ----------
 const ERROS_LOGIN = {
   'auth/invalid-credential': 'Matrícula ou senha incorretas.', 'auth/wrong-password': 'Matrícula ou senha incorretas.',
@@ -561,7 +673,7 @@ function aplicarPerfil() {
   if (S.ativo) { const c = document.querySelector('.conteudo'); if (av.parentElement !== c) c.prepend(av); }
   else if (av.parentElement !== $('avisoSlot')) $('avisoSlot').append(av);
   if (!S.admin && abaAtual === 'acessos') abrirAba('painel');
-  if (eraAtivo !== S.ativo || !S.ativo) { ouvirMov(); ouvirEntradas(); }
+  if (eraAtivo !== S.ativo || !S.ativo) { ouvirMov(); ouvirEntradas(); ouvirMov6(); }
   if (eraAdmin !== S.admin || !S.admin) ouvirUsuarios();
   render();
 }
@@ -649,6 +761,13 @@ function render() {
       text: (r) => `${fmt(r.Quantidade)} / ${fmt(r.Minimo)}`,
       tip: (r) => [r.Item, `Estoque: ${fmt(r.Quantidade)} · Mínimo: ${fmt(r.Minimo)}`, `${r.Cobertura}% do mínimo · ${r.Status}`, r.Repor ? `Repor: ${fmt(r.Repor)}` : 'Nada a repor']
     });
+    const cont = (n) => st.filter((r) => r.Status === n).length;
+    rosca($('g_status'), [
+      { nome: 'Abaixo do mínimo', v: cont('Abaixo do mínimo'), cor: 'var(--color-bad)' },
+      { nome: 'No mínimo', v: cont('No mínimo'), cor: 'var(--color-warn)' },
+      { nome: 'Acima do mínimo', v: cont('OK'), cor: 'var(--alb-navy-2)' },
+      { nome: 'Sem mínimo definido', v: cont('Sem mínimo'), cor: 'var(--color-fg-muted)' }
+    ], fmt(st.length), 'itens');
     const sem = st.filter((r) => r.Minimo === 0).map((r) => r.Item);
     $('g_semmin').textContent = sem.length ? sem.join(', ') + '.' : 'nenhum.';
   }
@@ -660,6 +779,18 @@ function render() {
       aria: 'Quantidade de extintores em área por tipo',
       label: (r) => r.Tipo, pct: (r) => r.Q / max * 100, color: () => 'var(--alb-navy-2)', text: (r) => fmt(r.Q),
       tip: (r) => [`Extintor ${r.Tipo}`, `${fmt(r.Q)} em área`, `${(r.Q / total * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do total`]
+    });
+  }
+
+  // inventário por categoria
+  if (S.loaded.inv) {
+    const m = new Map();
+    S.inv.forEach((r) => { const k = r.Categoria || 'Sem categoria', a = m.get(k) || { cat: k, pecas: 0, linhas: 0, obs: 0 }; a.pecas += num(r.Quantidade); a.linhas++; if (String(r.Observacao || '').trim()) a.obs++; m.set(k, a); });
+    const rows = [...m.values()].sort((a, b) => b.pecas - a.pecas), max = Math.max(1, ...rows.map((r) => r.pecas));
+    bars($('g_cat'), rows, {
+      aria: 'Total de peças por categoria do inventário',
+      label: (r) => r.cat, pct: (r) => r.pecas / max * 100, color: () => 'var(--alb-navy-2)', text: (r) => fmt(r.pecas),
+      tip: (r) => [r.cat, `${fmt(r.pecas)} peças em ${fmt(r.linhas)} itens`, `${fmt(r.obs)} com observação`]
     });
   }
 
