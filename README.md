@@ -6,6 +6,7 @@ Painel de controle à vista dos materiais da brigada, com dados ao vivo no Fireb
 
 ## O que o painel faz
 
+- Organizado em abas no menu lateral (como o sistema de extintores): **Painel**, **Estoque**, **Movimentações**, **Inventário** e **Acessos** (só administrador). No celular, o menu vira uma barra no topo.
 - **Acesso só com login** (matrícula + senha). Sem login, o site mostra apenas a tela de entrar.
 - **Só o administrador cria os acessos** (área **Acessos** do painel). Ninguém consegue se cadastrar sozinho.
 - Perfis:

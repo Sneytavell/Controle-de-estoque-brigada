@@ -78,9 +78,7 @@ body{ margin:0; background:var(--color-bg); color:var(--color-fg); font-family:v
 body.is-editor .so-editor{ display:revert !important; }
 body.is-editor th.so-editor, body.is-editor td.so-editor{ display:table-cell !important; }
 .so-admin, .so-ativo{ display:none !important; }
-body.is-ativo .alb-main{ display:flex !important; }
 body.is-ativo .so-anon{ display:none !important; }
-.alb-main{ flex-direction:column; gap:20px; }
 .alb-login{ align-items:center; text-align:center; padding:40px 16px; gap:12px; }
 .alb-login h2{ font-size:20px; }
 body.is-admin .so-admin{ display:revert !important; }
@@ -93,116 +91,189 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
 .dlg .acts{ display:flex; justify-content:flex-end; gap:8px; }
 .dlg .grid{ display:grid; grid-template-columns:1fr 90px; gap:6px 10px; align-items:center; font-size:13px; }
 .foot{ text-align:center; font-size:12px; color:var(--color-fg-muted); }
-@media (max-width:600px){ body{ padding:12px; } .alb-head h1{ font-size:22px; } }
+
+/* ---------- layout com menu lateral ---------- */
+body{ padding:0; }
+.so-ativo-flex{ display:none !important; }
+body.is-ativo .so-ativo-flex{ display:flex !important; }
+body.is-admin .menu button.so-admin{ display:flex !important; }
+.app{ min-height:100vh; }
+.lateral{ position:fixed; top:0; left:0; bottom:0; width:232px; background:var(--alb-navy); color:#fff; display:flex; flex-direction:column; gap:22px; padding:20px 14px 16px; overflow-y:auto; z-index:30; border-right:4px solid var(--alb-navy-2); }
+.marca, .login-marca{ display:flex; align-items:center; gap:10px; }
+.marca strong, .login-marca strong{ display:block; font-family:var(--serif); font-weight:400; font-size:17px; line-height:1.15; }
+.marca span:not(.login-logo), .login-marca span:not(.login-logo){ display:block; font-size:12px; opacity:.8; }
+.login-logo{ display:grid; place-items:center; width:38px; height:38px; border-radius:10px; background:#fff; color:var(--alb-navy); font-weight:700; font-size:14px; flex:none; }
+.menu{ display:flex; flex-direction:column; gap:4px; }
+.menu button, .menu-acao{ display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:10px 12px; border-radius:8px; border:0; background:transparent; color:rgba(255,255,255,.82); font:inherit; font-size:14.5px; cursor:pointer; }
+.menu button:hover, .menu-acao:hover{ background:rgba(255,255,255,.1); color:#fff; }
+.menu button.ativo{ background:#fff; color:var(--alb-navy); font-weight:600; }
+.nv-ic{ flex:none; }
+.nav-badge{ margin-left:auto; background:var(--color-bad); color:#fff; border-radius:999px; font-size:11.5px; padding:1px 7px; font-weight:700; }
+.menu button.ativo .nav-badge{ background:var(--color-bad); }
+.usuario{ margin-top:auto; display:flex; flex-direction:column; gap:2px; border-top:1px solid rgba(255,255,255,.2); padding-top:14px; }
+.usuario-card{ display:flex; align-items:center; gap:10px; padding:4px 6px 10px; font-size:13px; line-height:1.3; }
+.avatar{ display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:var(--alb-navy-2); font-weight:700; font-size:13px; flex:none; }
+.menu-acao{ font-size:13.5px; padding:8px 12px; }
+.menu-acao.sair:hover{ background:rgba(239,107,93,.2); }
+.conteudo{ margin-left:236px; flex:1; min-width:0; padding:28px; display:flex; flex-direction:column; gap:20px; max-width:1240px; }
+.aba{ display:flex; flex-direction:column; gap:20px; }
+.aba[hidden]{ display:none !important; }
+.aba-topo h1{ margin:0; font-family:var(--serif); font-weight:400; font-size:28px; color:var(--alb-navy-2); }
+.aba-topo .alb-note{ margin-top:4px; }
+.tela-login{ min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px; }
+.tela-login .login-marca{ color:var(--alb-navy-2); }
+.tela-login .login-logo{ background:var(--alb-navy); color:#fff; }
+.tela-login .alb-card{ width:min(420px,100%); }
+#avisoSlot{ width:min(420px,100%); }
+.tela-login .alb-aviso{ width:100%; }
+@media (max-width:900px){
+  .lateral{ position:sticky; top:0; bottom:auto; width:auto; flex-direction:column; gap:10px; padding:10px 12px; border-right:0; border-bottom:4px solid var(--alb-navy-2); }
+  .app{ flex-direction:column; }
+  .menu{ flex-direction:row; overflow-x:auto; gap:4px; }
+  .menu button{ width:auto; white-space:nowrap; padding:8px 10px; font-size:13.5px; }
+  .usuario{ margin-top:0; flex-direction:row; flex-wrap:wrap; align-items:center; border-top:0; padding-top:0; gap:4px; }
+  .usuario-card{ padding:0; flex:1; min-width:0; }
+  .menu-acao{ width:auto; padding:6px 8px; }
+  .menu-acao span{ display:none; }
+  .conteudo{ margin-left:0; padding:16px 12px; }
+  .marca{ display:none; }
+}
+
 </style>
 </head>
 <body>
-<div class="alb">
-  <header class="alb-head">
-    <div>
-      <h1>Controle de Estoque – Brigada de Emergência</h1>
-      <p class="alb-sub">Estoque com alerta de mínimo, extintores em área e inventário de equipamentos</p>
-    </div>
-    <div class="alb-auth">
-      <span id="userInfo"></span>
-      <button id="btnLogin" class="alb-btn light" type="button">Entrar</button>
-      <button id="btnSenha" class="alb-btn ghost" type="button" hidden>Trocar senha</button>
-      <button id="btnLogout" class="alb-btn ghost" type="button" hidden>Sair</button>
-    </div>
-  </header>
+<button id="btnLogin" type="button" hidden>Entrar</button>
 
-  <div id="aviso" class="alb-aviso" hidden></div>
-
-  <section class="alb-card alb-login so-anon" id="telaLogin">
+<!-- Tela de login (sem acesso) -->
+<div class="tela-login so-anon">
+  <div class="login-marca"><span class="login-logo">CE</span><div><strong>Controle de Estoque</strong><span>Brigada de Emergência</span></div></div>
+  <section class="alb-card alb-login" id="telaLogin">
     <h2>Acesso restrito</h2>
     <p class="alb-note">Entre com a matrícula e a senha criadas pelo administrador.</p>
     <button class="alb-btn" type="button" id="btnLogin2">Entrar</button>
   </section>
+  <div id="avisoSlot"></div>
+</div>
 
-  <div class="alb-main so-ativo">
-  <p class="alb-take" id="frase">Carregando dados…</p>
-
-  <section class="alb-kpis">
-    <div class="alb-card alb-kpi bad"><span class="alb-kpi-l">Abaixo do mínimo</span><span class="alb-kpi-v" id="k_abaixo">—</span><span class="alb-kpi-n">itens do estoque que precisam de reposição</span></div>
-    <div class="alb-card alb-kpi"><span class="alb-kpi-l">Unidades a repor</span><span class="alb-kpi-v" id="k_repor">—</span><span class="alb-kpi-n">soma do que falta para chegar ao mínimo</span></div>
-    <div class="alb-card alb-kpi"><span class="alb-kpi-l">Extintores em área</span><span class="alb-kpi-v" id="k_area">—</span><span class="alb-kpi-n">instalados na planta, todos os tipos</span></div>
-    <div class="alb-card alb-kpi"><span class="alb-kpi-l">Itens com observação</span><span class="alb-kpi-v" id="k_obs">—</span><span class="alb-kpi-n">no inventário (danos, faltas, uso)</span></div>
-  </section>
-
-  <section class="alb-grid2">
-    <div class="alb-card">
-      <h2>Estoque frente ao mínimo</h2>
-      <p class="alb-note">Barra = quantidade em estoque como % do mínimo. A linha marca 100% (o mínimo); barras acima de 200% são cortadas.</p>
-      <div class="alb-legend"><span><i style="background:var(--color-bad)"></i>Abaixo</span><span><i style="background:var(--color-warn)"></i>No mínimo</span><span><i style="background:var(--alb-navy-2)"></i>OK</span></div>
-      <div class="alb-chart" id="g_cobertura"></div>
-      <p class="alb-note">Sem mínimo definido: <span id="g_semmin">—</span></p>
+<!-- Sistema (com acesso) -->
+<div class="app so-ativo-flex">
+  <aside class="lateral">
+    <div class="marca"><span class="login-logo">CE</span><div><strong>Controle de Estoque</strong><span>Brigada de Emergência</span></div></div>
+    <nav class="menu" aria-label="Seções">
+      <button type="button" data-tab="painel" class="ativo"><svg class="nv-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Painel</span></button>
+      <button type="button" data-tab="estoque"><svg class="nv-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg><span>Estoque</span><b class="nav-badge" id="nb_estoque" hidden></b></button>
+      <button type="button" data-tab="movimentacoes"><svg class="nv-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4"/><path d="M17 20V4M13 16l4 4 4-4"/></svg><span>Movimentações</span></button>
+      <button type="button" data-tab="inventario"><svg class="nv-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M12 3v3M8 9a4 4 0 0 1 8 0v11a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1z"/><path d="M8 14h8"/></svg><span>Inventário</span></button>
+      <button type="button" data-tab="acessos" class="so-admin"><svg class="nv-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M22 20c0-2.7-1.6-4.8-4-5.6"/></svg><span>Acessos</span></button>
+    </nav>
+    <div class="usuario">
+      <div class="usuario-card"><span class="avatar" id="userAvatar"></span><span id="userInfo"></span></div>
+      <button id="btnSenha" class="menu-acao" type="button" hidden><svg class="nv-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Trocar senha</span></button>
+      <button id="btnLogout" class="menu-acao sair" type="button" hidden><svg class="nv-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span>Sair</span></button>
     </div>
-    <div class="alb-card">
-      <div class="alb-h"><h2>Extintores em área por tipo</h2><button class="alb-btn sec mini so-editor" id="btnEditArea" type="button">Editar quantidades</button></div>
-      <p class="alb-note">Quantidade instalada na planta, do maior para o menor.</p>
-      <div class="alb-chart" id="g_area"></div>
-    </div>
-  </section>
+  </aside>
 
-  <section class="alb-card">
-    <div class="alb-h"><h2>Situação do estoque</h2><button class="alb-btn mini so-editor" id="btnNovoEst" type="button">+ Novo item</button></div>
-    <div class="alb-tablewrap">
-      <table class="alb-table">
-        <thead><tr><th>Item</th><th class="num">Estoque</th><th class="num">Mínimo</th><th>Status</th><th class="num">Repor</th><th class="so-editor acts">Ações</th></tr></thead>
-        <tbody id="t_estoque"></tbody>
-      </table>
-    </div>
-  </section>
+  <main class="conteudo">
+    <div id="aviso" class="alb-aviso" hidden></div>
 
-  <section class="alb-card" id="entradas-mes">
-    <div class="alb-h"><h2>Entradas do mês</h2>
-      <div class="alb-filters"><select id="f_mes" aria-label="Mês"></select></div>
-    </div>
-    <p class="alb-note" id="ent_resumo">—</p>
-    <div class="alb-chart" id="g_entradas" style="min-height:60px"></div>
-  </section>
+    <!-- PAINEL -->
+    <section class="aba" data-pane="painel">
+      <header class="aba-topo"><h1>Painel</h1><p class="alb-note">Situação geral do estoque e dos extintores.</p></header>
+      <p class="alb-take" id="frase">Carregando dados…</p>
+      <div class="alb-kpis">
+        <div class="alb-card alb-kpi bad"><span class="alb-kpi-l">Abaixo do mínimo</span><span class="alb-kpi-v" id="k_abaixo">—</span><span class="alb-kpi-n">itens do estoque que precisam de reposição</span></div>
+        <div class="alb-card alb-kpi"><span class="alb-kpi-l">Unidades a repor</span><span class="alb-kpi-v" id="k_repor">—</span><span class="alb-kpi-n">soma do que falta para chegar ao mínimo</span></div>
+        <div class="alb-card alb-kpi"><span class="alb-kpi-l">Extintores em área</span><span class="alb-kpi-v" id="k_area">—</span><span class="alb-kpi-n">instalados na planta, todos os tipos</span></div>
+        <div class="alb-card alb-kpi"><span class="alb-kpi-l">Itens com observação</span><span class="alb-kpi-v" id="k_obs">—</span><span class="alb-kpi-n">no inventário (danos, faltas, uso)</span></div>
+      </div>
+      <div class="alb-grid2">
+        <div class="alb-card">
+          <h2>Estoque frente ao mínimo</h2>
+          <p class="alb-note">Barra = quantidade em estoque como % do mínimo. A linha marca 100% (o mínimo); barras acima de 200% são cortadas.</p>
+          <div class="alb-legend"><span><i style="background:var(--color-bad)"></i>Abaixo</span><span><i style="background:var(--color-warn)"></i>No mínimo</span><span><i style="background:var(--alb-navy-2)"></i>OK</span></div>
+          <div class="alb-chart" id="g_cobertura"></div>
+          <p class="alb-note">Sem mínimo definido: <span id="g_semmin">—</span></p>
+        </div>
+        <div class="alb-card">
+          <div class="alb-h"><h2>Extintores em área por tipo</h2><button class="alb-btn sec mini so-editor" id="btnEditArea" type="button">Editar quantidades</button></div>
+          <p class="alb-note">Quantidade instalada na planta, do maior para o menor.</p>
+          <div class="alb-chart" id="g_area"></div>
+        </div>
+      </div>
+    </section>
 
-  <section class="alb-card">
-    <div class="alb-h"><h2>Inventário de equipamentos</h2><button class="alb-btn mini so-editor" id="btnNovoInv" type="button">+ Novo equipamento</button></div>
-    <div class="alb-filters">
-      <select id="f_cat" aria-label="Categoria"><option value="">Todas as categorias</option></select>
-      <input type="search" id="f_q" placeholder="Buscar equipamento ou local…" aria-label="Buscar">
-      <label><input type="checkbox" id="f_obs"> Só com observação</label>
-      <span class="alb-note" id="inv_count"></span>
-    </div>
-    <div class="alb-tablewrap">
-      <table class="alb-table">
-        <thead><tr><th>Categoria</th><th>Equipamento</th><th class="num">Qtd.</th><th>Localização</th><th>Observação</th><th class="so-editor acts">Ações</th></tr></thead>
-        <tbody id="t_inv"></tbody>
-      </table>
-    </div>
-  </section>
+    <!-- ESTOQUE -->
+    <section class="aba" data-pane="estoque" hidden>
+      <header class="aba-topo"><h1>Estoque</h1><p class="alb-note">Saldo de cada item, mínimo e quanto falta repor.</p></header>
+      <div class="alb-card">
+        <div class="alb-h"><h2>Situação do estoque</h2><button class="alb-btn mini so-editor" id="btnNovoEst" type="button">+ Novo item</button></div>
+        <div class="alb-tablewrap">
+          <table class="alb-table">
+            <thead><tr><th>Item</th><th class="num">Estoque</th><th class="num">Mínimo</th><th>Status</th><th class="num">Repor</th><th class="so-editor acts">Ações</th></tr></thead>
+            <tbody id="t_estoque"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-  <section class="alb-card" id="historico">
-    <h2>Últimas movimentações</h2>
-    <p class="alb-note">Mostra as 50 mais recentes.</p>
-    <div class="alb-tablewrap">
-      <table class="alb-table">
-        <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th class="num">Qtd.</th><th class="num">Antes → Depois</th><th>Observação</th><th>Por</th></tr></thead>
-        <tbody id="t_mov"></tbody>
-      </table>
-    </div>
-  </section>
+    <!-- MOVIMENTAÇÕES -->
+    <section class="aba" data-pane="movimentacoes" hidden>
+      <header class="aba-topo"><h1>Movimentações</h1><p class="alb-note">Entradas do mês e histórico de alterações.</p></header>
+      <div class="alb-card" id="entradas-mes">
+        <div class="alb-h"><h2>Entradas do mês</h2>
+          <div class="alb-filters"><select id="f_mes" aria-label="Mês"></select></div>
+        </div>
+        <p class="alb-note" id="ent_resumo">—</p>
+        <div class="alb-chart" id="g_entradas" style="min-height:60px"></div>
+      </div>
+      <div class="alb-card" id="historico">
+        <h2>Últimas movimentações</h2>
+        <p class="alb-note">Mostra as 50 mais recentes.</p>
+        <div class="alb-tablewrap">
+          <table class="alb-table">
+            <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th class="num">Qtd.</th><th class="num">Antes → Depois</th><th>Observação</th><th>Por</th></tr></thead>
+            <tbody id="t_mov"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-  <section class="alb-card so-admin" id="acessos">
-    <div class="alb-h"><h2>Acessos</h2><button class="alb-btn mini" id="btnNovoUsu" type="button">+ Novo acesso</button></div>
-    <p class="alb-note">Só o administrador vê esta parte. Cada pessoa entra com a matrícula e a senha que você criar aqui.</p>
-    <div class="alb-tablewrap">
-      <table class="alb-table">
-        <thead><tr><th>Nome</th><th>Matrícula</th><th>Perfil</th><th>Situação</th><th class="acts">Ações</th></tr></thead>
-        <tbody id="t_usu"></tbody>
-      </table>
-    </div>
-  </section>
+    <!-- INVENTÁRIO -->
+    <section class="aba" data-pane="inventario" hidden>
+      <header class="aba-topo"><h1>Inventário</h1><p class="alb-note">Equipamentos do caminhão, resgate, captura e EPI de combate.</p></header>
+      <div class="alb-card">
+        <div class="alb-h"><h2>Inventário de equipamentos</h2><button class="alb-btn mini so-editor" id="btnNovoInv" type="button">+ Novo equipamento</button></div>
+        <div class="alb-filters">
+          <select id="f_cat" aria-label="Categoria"><option value="">Todas as categorias</option></select>
+          <input type="search" id="f_q" placeholder="Buscar equipamento ou local…" aria-label="Buscar">
+          <label><input type="checkbox" id="f_obs"> Só com observação</label>
+          <span class="alb-note" id="inv_count"></span>
+        </div>
+        <div class="alb-tablewrap">
+          <table class="alb-table">
+            <thead><tr><th>Categoria</th><th>Equipamento</th><th class="num">Qtd.</th><th>Localização</th><th>Observação</th><th class="so-editor acts">Ações</th></tr></thead>
+            <tbody id="t_inv"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-  </div>
+    <!-- ACESSOS -->
+    <section class="aba" data-pane="acessos" hidden>
+      <header class="aba-topo"><h1>Acessos</h1><p class="alb-note">Só o administrador vê esta aba. Cada pessoa entra com a matrícula e a senha criadas aqui.</p></header>
+      <div class="alb-card" id="acessos">
+        <div class="alb-h"><h2>Pessoas com acesso</h2><button class="alb-btn mini" id="btnNovoUsu" type="button">+ Novo acesso</button></div>
+        <div class="alb-tablewrap">
+          <table class="alb-table">
+            <thead><tr><th>Nome</th><th>Matrícula</th><th>Perfil</th><th>Situação</th><th class="acts">Ações</th></tr></thead>
+            <tbody id="t_usu"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-  <p class="foot">Dados no Firebase (Firestore) · acesso só com login · atualiza sozinho quando alguém registra uma movimentação</p>
+    <p class="foot">Dados no Firebase (Firestore) · atualiza sozinho quando alguém registra uma movimentação</p>
+  </main>
 </div>
 
 <dialog id="dlg">
@@ -295,6 +366,21 @@ function ouvirMov() {
     (snap) => { S.mov = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderMov(); },
     () => { S.mov = []; renderMov(); });
 }
+
+// ---------- abas ----------
+const ABAS = ['painel', 'estoque', 'movimentacoes', 'inventario', 'acessos'];
+let abaAtual = 'painel';
+function abrirAba(nome) {
+  if (!ABAS.includes(nome) || (nome === 'acessos' && !S.admin)) nome = 'painel';
+  abaAtual = nome;
+  document.querySelectorAll('.menu [data-tab]').forEach((b) => { const on = b.dataset.tab === nome; b.classList.toggle('ativo', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+  document.querySelectorAll('.aba[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== nome; });
+  if (location.hash.slice(1) !== nome) history.replaceState(null, '', '#' + nome);
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('.menu [data-tab]').forEach((b) => b.addEventListener('click', () => abrirAba(b.dataset.tab)));
+window.addEventListener('hashchange', () => abrirAba(location.hash.slice(1)));
+abrirAba(location.hash.slice(1) || 'painel');
 
 // ---------- entradas do mês ----------
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -434,8 +520,14 @@ function aplicarPerfil() {
   document.body.classList.toggle('is-ativo', S.ativo);
   document.body.classList.toggle('is-editor', S.editor);
   document.body.classList.toggle('is-admin', S.admin);
-  $('btnLogin').hidden = !!S.user; $('btnLogout').hidden = !S.user; $('btnSenha').hidden = !S.user;
-  $('userInfo').textContent = S.user && p ? `${p.nome} (${p.matricula}) · ${ativo ? PAPEIS[p.papel] || p.papel : 'acesso desativado'}` : '';
+  $('btnLogout').hidden = !S.user; $('btnSenha').hidden = !S.user;
+  $('userInfo').replaceChildren(...(S.user && p ? [el('strong', { text: p.nome }), el('br'), el('span', { style: 'opacity:.8', text: `Matrícula ${p.matricula} · ${ativo ? PAPEIS[p.papel] || p.papel : 'acesso desativado'}` })] : []));
+  $('userAvatar').textContent = p && p.nome ? p.nome.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('') : '';
+  // aviso fica na tela de login quando não há acesso, e no topo do conteúdo quando há
+  const av = $('aviso');
+  if (S.ativo) { const c = document.querySelector('.conteudo'); if (av.parentElement !== c) c.prepend(av); }
+  else if (av.parentElement !== $('avisoSlot')) $('avisoSlot').append(av);
+  if (!S.admin && abaAtual === 'acessos') abrirAba('painel');
   if (eraAtivo !== S.ativo || !S.ativo) { ouvirMov(); ouvirEntradas(); }
   if (eraAdmin !== S.admin || !S.admin) ouvirUsuarios();
   render();
@@ -510,6 +602,7 @@ function render() {
         el('b', { text: pior.Item }), `, com ${fmt(pior.Quantidade)} unidades para um mínimo de ${fmt(pior.Minimo)}.`);
     }
     $('k_abaixo').textContent = fmt(abaixo.length);
+    $('nb_estoque').textContent = abaixo.length; $('nb_estoque').hidden = !abaixo.length; $('nb_estoque').title = `${abaixo.length} itens abaixo do mínimo`;
     $('k_repor').textContent = fmt(st.reduce((s, r) => s + r.Repor, 0));
   }
   if (S.loaded.area) $('k_area').textContent = fmt(S.area.reduce((s, r) => s + num(r.Quantidade), 0));
