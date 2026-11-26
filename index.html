@@ -154,6 +154,14 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
     </div>
   </section>
 
+  <section class="alb-card" id="entradas-mes">
+    <div class="alb-h"><h2>Entradas do mês</h2>
+      <div class="alb-filters"><select id="f_mes" aria-label="Mês"></select></div>
+    </div>
+    <p class="alb-note" id="ent_resumo">—</p>
+    <div class="alb-chart" id="g_entradas" style="min-height:60px"></div>
+  </section>
+
   <section class="alb-card">
     <div class="alb-h"><h2>Inventário de equipamentos</h2><button class="alb-btn mini so-editor" id="btnNovoInv" type="button">+ Novo equipamento</button></div>
     <div class="alb-filters">
@@ -213,7 +221,7 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, EmailAuthProvider, reauthenticateWithCredential, inMemoryPersistence, setPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, onSnapshot, getDoc, setDoc, updateDoc, runTransaction, serverTimestamp, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, onSnapshot, getDoc, setDoc, updateDoc, runTransaction, serverTimestamp, writeBatch, query, orderBy, limit, where, Timestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Configuração do projeto Firebase "inventario-174c8" (chave pública do app web; a proteção dos dados está nas regras do Firestore)
 const firebaseConfig = {
@@ -240,7 +248,7 @@ const emailDaMatricula = (m) => `${String(m).trim().toLowerCase()}@${DOMINIO_LOG
 const matriculaValida = (m) => /^[0-9A-Za-z]{3,20}$/.test(String(m).trim());
 
 // ---------- estado ----------
-const S = { estoque: [], area: [], inv: [], mov: [], usuarios: [], loaded: {}, erro: {}, user: null, perfil: null, perfilLido: false, ativo: false, editor: false, admin: false, setup: null };
+const S = { estoque: [], area: [], inv: [], mov: [], entradas: [], entradasOk: false, usuarios: [], loaded: {}, erro: {}, user: null, perfil: null, perfilLido: false, ativo: false, editor: false, admin: false, setup: null };
 const $ = (id) => document.getElementById(id);
 const fmt = (v) => (v == null || v === '') ? '—' : (typeof v === 'number' ? v.toLocaleString('pt-BR') : String(v));
 const num = (v) => Number(v) || 0;
@@ -286,6 +294,59 @@ function ouvirMov() {
   pararMov = onSnapshot(query(collection(db, 'movimentacoes'), orderBy('data', 'desc'), limit(50)),
     (snap) => { S.mov = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderMov(); },
     () => { S.mov = []; renderMov(); });
+}
+
+// ---------- entradas do mês ----------
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+(() => {
+  const sel = $('f_mes'), hoje = new Date();
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+    sel.append(new Option(`${MESES[d.getMonth()]}/${d.getFullYear()}` + (i === 0 ? ' (atual)' : ''), `${d.getFullYear()}-${d.getMonth()}`));
+  }
+  sel.addEventListener('change', ouvirEntradas);
+})();
+const mesSelecionado = () => { const [a, m] = $('f_mes').value.split('-').map(Number); return { ini: new Date(a, m, 1), fim: new Date(a, m + 1, 1), nome: `${MESES[m]}/${a}` }; };
+let pararEntradas = null;
+function ouvirEntradas() {
+  if (pararEntradas) { pararEntradas(); pararEntradas = null; }
+  S.entradas = []; S.entradasOk = false;
+  if (!S.ativo) return renderEntradas();
+  const { ini, fim } = mesSelecionado();
+  pararEntradas = onSnapshot(query(collection(db, 'movimentacoes'), where('data', '>=', Timestamp.fromDate(ini)), where('data', '<', Timestamp.fromDate(fim))),
+    (snap) => {
+      S.entradas = snap.docs.map((d) => d.data()).filter((m) => {
+        const dt = m.data && m.data.toDate ? m.data.toDate() : null;
+        return m.tipo === 'Entrada' && dt && dt >= ini && dt < fim;
+      });
+      S.entradasOk = true; renderEntradas();
+    },
+    () => { S.entradas = []; S.entradasOk = 'erro'; renderEntradas(); });
+  renderEntradas();
+}
+function renderEntradas() {
+  const box = $('g_entradas'), res = $('ent_resumo'), { nome } = mesSelecionado();
+  if (!S.ativo) { box.replaceChildren(); return; }
+  if (S.entradasOk === 'erro') { res.textContent = 'Não foi possível carregar as entradas.'; box.replaceChildren(); return; }
+  if (!S.entradasOk) { res.textContent = 'Carregando…'; return; }
+  const porItem = new Map();
+  S.entradas.forEach((m) => {
+    const k = m.item || '—', dt = m.data.toDate(), a = porItem.get(k) || { item: k, qtd: 0, vezes: 0, ultima: dt };
+    a.qtd += num(m.quantidade); a.vezes += 1; if (dt > a.ultima) a.ultima = dt; porItem.set(k, a);
+  });
+  const rows = [...porItem.values()].sort((a, b) => b.qtd - a.qtd || a.item.localeCompare(b.item));
+  if (!rows.length) {
+    res.textContent = `Nenhuma entrada registrada em ${nome}.`;
+    box.replaceChildren(el('p', { class: 'alb-note', text: 'As entradas aparecem aqui quando alguém usa o botão "+ Entrada" na tabela Situação do estoque.' }));
+    return;
+  }
+  const total = rows.reduce((s, r) => s + r.qtd, 0), max = Math.max(1, ...rows.map((r) => r.qtd));
+  res.replaceChildren(el('b', { text: fmt(total) }), ` unidades em ${fmt(S.entradas.length)} entrada${S.entradas.length === 1 ? '' : 's'} de ${fmt(rows.length)} ite${rows.length === 1 ? 'm' : 'ns'} em ${nome}.`);
+  bars(box, rows, {
+    aria: `Unidades que entraram por item em ${nome}`,
+    label: (r) => r.item, pct: (r) => r.qtd / max * 100, color: () => 'var(--color-ok)', text: (r) => fmt(r.qtd),
+    tip: (r) => [r.item, `${fmt(r.qtd)} unidades em ${nome}`, `${fmt(r.vezes)} entrada${r.vezes === 1 ? '' : 's'} · última em ${r.ultima.toLocaleDateString('pt-BR')}`]
+  });
 }
 
 // ---------- login (matrícula + senha) ----------
@@ -375,7 +436,7 @@ function aplicarPerfil() {
   document.body.classList.toggle('is-admin', S.admin);
   $('btnLogin').hidden = !!S.user; $('btnLogout').hidden = !S.user; $('btnSenha').hidden = !S.user;
   $('userInfo').textContent = S.user && p ? `${p.nome} (${p.matricula}) · ${ativo ? PAPEIS[p.papel] || p.papel : 'acesso desativado'}` : '';
-  if (eraAtivo !== S.ativo || !S.ativo) ouvirMov();
+  if (eraAtivo !== S.ativo || !S.ativo) { ouvirMov(); ouvirEntradas(); }
   if (eraAdmin !== S.admin || !S.admin) ouvirUsuarios();
   render();
 }

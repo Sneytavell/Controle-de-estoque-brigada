@@ -12,6 +12,7 @@ Painel de controle à vista dos materiais da brigada, com dados ao vivo no Fireb
   - **Visualizador**: vê o painel, as tabelas e o histórico. Não altera nada.
   - **Editor**: também registra **entrada** e **saída** (a saída não pode passar do saldo), altera o **mínimo**, cadastra itens e equipamentos e edita o inventário e os extintores em área.
   - **Administrador**: tudo, mais criar acessos, mudar perfis e desativar quem não deve mais entrar.
+- Gráfico **Entradas do mês**: quanto entrou de cada item no mês escolhido (últimos 12 meses), a partir das entradas registradas no painel.
 - Cada pessoa pode trocar a própria senha em **Trocar senha**.
 - Tudo atualiza na hora para quem estiver com o painel aberto.
 
