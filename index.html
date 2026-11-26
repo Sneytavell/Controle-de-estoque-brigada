@@ -98,7 +98,7 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
     </div>
     <div class="alb-auth">
       <span id="userInfo"></span>
-      <button id="btnLogin" class="alb-btn light" type="button">Entrar com Google</button>
+      <button id="btnLogin" class="alb-btn light" type="button">Entrar</button>
       <button id="btnLogout" class="alb-btn ghost" type="button" hidden>Sair</button>
     </div>
   </header>
@@ -184,7 +184,7 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, getDoc, setDoc, updateDoc, runTransaction, serverTimestamp, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Configuração do projeto Firebase "inventario-174c8" (chave pública do app web; a proteção dos dados está nas regras do Firestore)
@@ -245,9 +245,35 @@ function ouvirMov() {
 }
 
 // ---------- login ----------
-$('btnLogin').addEventListener('click', async () => {
-  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
-  catch (e) { if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') aviso('Não foi possível entrar: ' + (e.message || e.code), true); }
+const ERROS_LOGIN = {
+  'auth/invalid-credential': 'E-mail ou senha incorretos.', 'auth/wrong-password': 'E-mail ou senha incorretos.',
+  'auth/user-not-found': 'E-mail ou senha incorretos.', 'auth/invalid-email': 'E-mail inválido.',
+  'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
+  'auth/user-disabled': 'Esta conta foi desativada.', 'auth/operation-not-allowed': 'Este tipo de login não está ativado no Firebase.'
+};
+const msgLogin = (e) => ERROS_LOGIN[e.code] || ('Não foi possível entrar: ' + (e.message || e.code));
+$('btnLogin').addEventListener('click', () => {
+  const btnGoogle = el('button', { class: 'alb-btn sec', type: 'button', text: 'Entrar com Google', onclick: async () => {
+    try { await signInWithPopup(auth, new GoogleAuthProvider()); $('dlg').close(); }
+    catch (e) { if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') $('dlgErr').textContent = msgLogin(e); }
+  } });
+  const esqueci = el('button', { class: 'alb-btn sec mini', type: 'button', text: 'Esqueci minha senha', onclick: async () => {
+    const email = String($('dlgForm').elements.email.value || '').trim();
+    if (!email) { $('dlgErr').textContent = 'Digite seu e-mail acima e clique de novo em "Esqueci minha senha".'; return; }
+    try { await sendPasswordResetEmail(auth, email); $('dlgErr').textContent = ''; esqueci.textContent = 'Se o e-mail estiver cadastrado, o link de nova senha foi enviado.'; esqueci.disabled = true; }
+    catch (e) { $('dlgErr').textContent = msgLogin(e); }
+  } });
+  dialogo('Entrar', [
+    { name: 'email', label: 'E-mail', type: 'email' },
+    { name: 'senha', label: 'Senha', type: 'password' },
+    { node: el('div', { style: 'display:flex;justify-content:flex-end' }, esqueci) },
+    { node: el('div', { style: 'display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--color-fg-muted)' }, el('span', { text: 'ou' }), btnGoogle) }
+  ], async (v) => {
+    const email = String(v.email || '').trim();
+    if (!email || !v.senha) throw new Error('Preencha e-mail e senha.');
+    try { await signInWithEmailAndPassword(auth, email, v.senha); }
+    catch (e) { throw new Error(msgLogin(e)); }
+  }, 'Entrar');
 });
 $('btnLogout').addEventListener('click', () => signOut(auth));
 
