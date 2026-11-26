@@ -12,6 +12,7 @@ service cloud.firestore {
         && perfil().ativo == true;
     }
     function isEditor() { return ativo() && perfil().papel in ['admin', 'editor']; }
+    function papelValido() { return request.resource.data.papel in ['admin', 'editor', 'visualizador']; }
     function isAdmin()  { return ativo() && perfil().papel == 'admin'; }
 
     // Marca que o primeiro administrador já foi criado. Só pode ser criada uma vez.
@@ -23,38 +24,38 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Acessos: cada pessoa lê o próprio cadastro; só o administrador cria e altera
+    // Acessos: perfis administrador, editor e visualizador. Cada pessoa lê o próprio cadastro; só o administrador cria e altera
     match /usuarios/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
-      allow create: if isAdmin()
+      allow create: if (isAdmin() && papelValido())
         || (request.auth != null && request.auth.uid == uid
             && request.resource.data.papel == 'admin' && request.resource.data.ativo == true
             && !exists(/databases/$(database)/documents/config/admin)
             && getAfter(/databases/$(database)/documents/config/admin).data.uid == request.auth.uid);
       // o administrador não pode rebaixar nem desativar o próprio acesso
-      allow update: if isAdmin()
+      allow update: if isAdmin() && papelValido()
         && (uid != request.auth.uid
             || (request.resource.data.papel == 'admin' && request.resource.data.ativo == true));
       allow delete: if false;
     }
 
-    // Dados do painel: qualquer pessoa vê, só quem tem acesso altera
+    // Dados do painel: só quem tem acesso ativo vê (qualquer perfil); só administrador e editor alteram
     match /estoque/{id} {
-      allow read: if true;
+      allow read: if ativo();
       allow write: if isEditor();
     }
     match /extintores_area/{id} {
-      allow read: if true;
+      allow read: if ativo();
       allow write: if isEditor();
     }
     match /inventario/{id} {
-      allow read: if true;
+      allow read: if ativo();
       allow write: if isEditor();
     }
 
-    // Histórico: só quem tem acesso lê; registros não podem ser alterados nem apagados
+    // Histórico: todo acesso ativo lê; só administrador e editor registram; ninguém altera nem apaga
     match /movimentacoes/{id} {
-      allow read: if isEditor();
+      allow read: if ativo();
       allow create: if isEditor();
       allow update, delete: if false;
     }

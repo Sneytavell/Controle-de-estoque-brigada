@@ -6,10 +6,12 @@ Painel de controle à vista dos materiais da brigada, com dados ao vivo no Fireb
 
 ## O que o painel faz
 
-- **Qualquer pessoa com o link** vê os indicadores, os gráficos, a situação do estoque e o inventário.
-- **Login por matrícula e senha.** Só o administrador cria os acessos (área **Acessos** do painel). Ninguém consegue se cadastrar sozinho.
-- **Editor**: registra **entrada** e **saída** (a saída não pode passar do saldo), altera o **mínimo**, cadastra itens e equipamentos, edita o inventário e os extintores em área, e vê o **histórico de movimentações**.
-- **Administrador**: tudo o que o editor faz, mais criar acessos, mudar o perfil e desativar quem não deve mais entrar.
+- **Acesso só com login** (matrícula + senha). Sem login, o site mostra apenas a tela de entrar.
+- **Só o administrador cria os acessos** (área **Acessos** do painel). Ninguém consegue se cadastrar sozinho.
+- Perfis:
+  - **Visualizador**: vê o painel, as tabelas e o histórico. Não altera nada.
+  - **Editor**: também registra **entrada** e **saída** (a saída não pode passar do saldo), altera o **mínimo**, cadastra itens e equipamentos e edita o inventário e os extintores em área.
+  - **Administrador**: tudo, mais criar acessos, mudar perfis e desativar quem não deve mais entrar.
 - Cada pessoa pode trocar a própria senha em **Trocar senha**.
 - Tudo atualiza na hora para quem estiver com o painel aberto.
 
@@ -18,7 +20,7 @@ Painel de controle à vista dos materiais da brigada, com dados ao vivo no Fireb
 | Arquivo | O que é |
 |---|---|
 | `index.html` | O painel (GitHub Pages). |
-| `firestore.rules` | Regras de segurança do Firestore: todos leem; só quem tem acesso grava; só o administrador cria acessos. |
+| `firestore.rules` | Regras de segurança do Firestore: só quem tem acesso ativo lê; administrador e editor gravam; só o administrador cria acessos. |
 | `dados-iniciais.json` | Dados da planilha de 26/11/2026, usados uma única vez para preencher o banco. |
 | `Inventarios_dos_bombeiros.xlsx` | Planilha original, com o alerta de mínimo na aba Estoque. |
 
@@ -31,7 +33,7 @@ No [console do Firebase](https://console.firebase.google.com/), projeto **invent
 3. **Authentication → Configurações → Ações do usuário**: deixe **Ativar criação (inscrição)** **marcado**. É assim que o administrador cria os acessos pelo painel. Quem tentar se cadastrar por fora não ganha permissão nenhuma, porque as regras só liberam quem tem cadastro feito pelo administrador.
 4. Abra o painel. Como ainda não existe administrador, aparece o botão **Criar administrador**: informe nome, matrícula e senha. Isso só pode ser feito **uma vez**.
 5. Clique em **Importar dados da planilha** para preencher o banco.
-6. Na área **Acessos**, use **+ Novo acesso** para criar a matrícula e a senha de cada pessoa.
+6. Na área **Acessos**, use **+ Novo acesso** para criar a matrícula, a senha e o perfil (Visualizador, Editor ou Administrador) de cada pessoa.
 
 ### Senha esquecida
 

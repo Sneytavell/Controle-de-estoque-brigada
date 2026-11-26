@@ -77,7 +77,12 @@ body{ margin:0; background:var(--color-bg); color:var(--color-fg); font-family:v
 .so-editor{ display:none !important; }
 body.is-editor .so-editor{ display:revert !important; }
 body.is-editor th.so-editor, body.is-editor td.so-editor{ display:table-cell !important; }
-.so-admin{ display:none !important; }
+.so-admin, .so-ativo{ display:none !important; }
+body.is-ativo .alb-main{ display:flex !important; }
+body.is-ativo .so-anon{ display:none !important; }
+.alb-main{ flex-direction:column; gap:20px; }
+.alb-login{ align-items:center; text-align:center; padding:40px 16px; gap:12px; }
+.alb-login h2{ font-size:20px; }
 body.is-admin .so-admin{ display:revert !important; }
 dialog{ border:1px solid var(--color-border-line); border-radius:var(--r); padding:0; background:var(--color-panel); color:var(--color-fg); width:min(420px,92vw); box-shadow:var(--shadow); }
 dialog::backdrop{ background:rgba(10,12,30,.45); }
@@ -96,7 +101,7 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
   <header class="alb-head">
     <div>
       <h1>Controle de Estoque – Brigada de Emergência</h1>
-      <p class="alb-sub">Estoque com alerta de mínimo, extintores em área e inventário de equipamentos · dados ao vivo</p>
+      <p class="alb-sub">Estoque com alerta de mínimo, extintores em área e inventário de equipamentos</p>
     </div>
     <div class="alb-auth">
       <span id="userInfo"></span>
@@ -108,6 +113,13 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
 
   <div id="aviso" class="alb-aviso" hidden></div>
 
+  <section class="alb-card alb-login so-anon" id="telaLogin">
+    <h2>Acesso restrito</h2>
+    <p class="alb-note">Entre com a matrícula e a senha criadas pelo administrador.</p>
+    <button class="alb-btn" type="button" id="btnLogin2">Entrar</button>
+  </section>
+
+  <div class="alb-main so-ativo">
   <p class="alb-take" id="frase">Carregando dados…</p>
 
   <section class="alb-kpis">
@@ -158,9 +170,9 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
     </div>
   </section>
 
-  <section class="alb-card so-editor" id="historico">
+  <section class="alb-card" id="historico">
     <h2>Últimas movimentações</h2>
-    <p class="alb-note">Visível só para quem tem acesso. Mostra as 50 mais recentes.</p>
+    <p class="alb-note">Mostra as 50 mais recentes.</p>
     <div class="alb-tablewrap">
       <table class="alb-table">
         <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th class="num">Qtd.</th><th class="num">Antes → Depois</th><th>Observação</th><th>Por</th></tr></thead>
@@ -180,7 +192,9 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
     </div>
   </section>
 
-  <p class="foot">Dados no Firebase (Firestore) · atualiza sozinho quando alguém registra uma movimentação</p>
+  </div>
+
+  <p class="foot">Dados no Firebase (Firestore) · acesso só com login · atualiza sozinho quando alguém registra uma movimentação</p>
 </div>
 
 <dialog id="dlg">
@@ -226,7 +240,7 @@ const emailDaMatricula = (m) => `${String(m).trim().toLowerCase()}@${DOMINIO_LOG
 const matriculaValida = (m) => /^[0-9A-Za-z]{3,20}$/.test(String(m).trim());
 
 // ---------- estado ----------
-const S = { estoque: [], area: [], inv: [], mov: [], usuarios: [], loaded: {}, erro: {}, user: null, perfil: null, perfilLido: false, editor: false, admin: false, setup: null };
+const S = { estoque: [], area: [], inv: [], mov: [], usuarios: [], loaded: {}, erro: {}, user: null, perfil: null, perfilLido: false, ativo: false, editor: false, admin: false, setup: null };
 const $ = (id) => document.getElementById(id);
 const fmt = (v) => (v == null || v === '') ? '—' : (typeof v === 'number' ? v.toLocaleString('pt-BR') : String(v));
 const num = (v) => Number(v) || 0;
@@ -236,7 +250,8 @@ const flag = /danific|falta|defeito|problema/i;
 const ORDEM = { 'Abaixo do mínimo': 0, 'No mínimo': 1, 'OK': 2, 'Sem mínimo': 3 };
 const PILL = { 'Abaixo do mínimo': 'bad', 'No mínimo': 'warn', 'OK': 'ok', 'Sem mínimo': 'none' };
 const nomeUsuario = () => S.perfil ? S.perfil.nome : '';
-const PAPEIS = { admin: 'Administrador', editor: 'Editor' };
+const PAPEIS = { admin: 'Administrador', editor: 'Editor', visualizador: 'Visualizador' };
+const PAPEL_DE = { 'Administrador': 'admin', 'Editor': 'editor', 'Visualizador': 'visualizador' };
 
 function status() {
   return S.estoque.map((r) => {
@@ -248,20 +263,26 @@ function status() {
 
 // ---------- leitura ao vivo ----------
 function ouvir(nome, chave) {
-  onSnapshot(collection(db, nome), (snap) => {
+  return onSnapshot(collection(db, nome), (snap) => {
     S[chave] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     S.loaded[chave] = true; delete S.erro[chave]; render();
   }, (err) => { S.erro[chave] = err; S.loaded[chave] = true; render(); });
 }
-ouvir('estoque', 'estoque');
-ouvir('extintores_area', 'area');
-ouvir('inventario', 'inv');
+let pararDados = [];
+function iniciarDados() {
+  if (pararDados.length) return;
+  pararDados = [ouvir('estoque', 'estoque'), ouvir('extintores_area', 'area'), ouvir('inventario', 'inv')];
+}
+function encerrarDados() {
+  pararDados.forEach((f) => f()); pararDados = [];
+  S.estoque = []; S.area = []; S.inv = []; S.loaded = {}; S.erro = {};
+}
 
 let pararMov = null;
 function ouvirMov() {
   if (pararMov) { pararMov(); pararMov = null; }
   S.mov = [];
-  if (!S.editor) return;
+  if (!S.ativo) return;
   pararMov = onSnapshot(query(collection(db, 'movimentacoes'), orderBy('data', 'desc'), limit(50)),
     (snap) => { S.mov = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderMov(); },
     () => { S.mov = []; renderMov(); });
@@ -279,7 +300,7 @@ const ERROS_LOGIN = {
 const msgAuth = (e) => ERROS_LOGIN[e.code] || (e.code ? 'Erro: ' + e.code : (e.message || String(e)));
 const senhaValida = (a, b) => { if (String(a || '').length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.'); if (b !== undefined && a !== b) throw new Error('As senhas não são iguais.'); };
 
-$('btnLogin').addEventListener('click', () => {
+function abrirLogin() {
   dialogo('Entrar', [
     { name: 'mat', label: 'Matrícula', inputmode: 'numeric', autocomplete: 'username' },
     { name: 'senha', label: 'Senha', type: 'password', autocomplete: 'current-password' },
@@ -289,7 +310,9 @@ $('btnLogin').addEventListener('click', () => {
     try { await signInWithEmailAndPassword(auth, emailDaMatricula(v.mat), v.senha); }
     catch (e) { throw new Error(msgAuth(e)); }
   }, 'Entrar');
-});
+}
+$('btnLogin').addEventListener('click', abrirLogin);
+$('btnLogin2').addEventListener('click', abrirLogin);
 $('btnLogout').addEventListener('click', () => signOut(auth));
 $('btnSenha').addEventListener('click', () => {
   dialogo('Trocar minha senha', [
@@ -342,14 +365,17 @@ onAuthStateChanged(auth, (user) => {
 });
 function aplicarPerfil() {
   const p = S.perfil, ativo = !!(p && p.ativo);
-  const eraEditor = S.editor, eraAdmin = S.admin;
-  S.editor = ativo && (p.papel === 'admin' || p.papel === 'editor');
-  S.admin = ativo && p.papel === 'admin';
+  const eraAtivo = S.ativo, eraAdmin = S.admin;
+  S.ativo = !!S.user && ativo;
+  S.editor = S.ativo && (p.papel === 'admin' || p.papel === 'editor');
+  S.admin = S.ativo && p.papel === 'admin';
+  if (S.ativo) iniciarDados(); else encerrarDados();
+  document.body.classList.toggle('is-ativo', S.ativo);
   document.body.classList.toggle('is-editor', S.editor);
   document.body.classList.toggle('is-admin', S.admin);
   $('btnLogin').hidden = !!S.user; $('btnLogout').hidden = !S.user; $('btnSenha').hidden = !S.user;
   $('userInfo').textContent = S.user && p ? `${p.nome} (${p.matricula}) · ${ativo ? PAPEIS[p.papel] || p.papel : 'acesso desativado'}` : '';
-  if (eraEditor !== S.editor || !S.editor) ouvirMov();
+  if (eraAtivo !== S.ativo || !S.ativo) ouvirMov();
   if (eraAdmin !== S.admin || !S.admin) ouvirUsuarios();
   render();
 }
@@ -377,7 +403,7 @@ function avisosDoEstado() {
   if (S.user && S.perfil && !S.perfil.ativo) return aviso('Seu acesso está desativado. Fale com o administrador.', true);
   const vazio = S.loaded.estoque && S.loaded.inv && S.estoque.length === 0 && S.inv.length === 0;
   if (vazio && S.editor) return aviso('O banco está vazio. Quer importar os dados da planilha de 26/11/2026?', false, el('button', { class: 'alb-btn', type: 'button', text: 'Importar dados da planilha', onclick: importar }));
-  if (vazio) return aviso('Ainda não há dados no banco. O administrador precisa entrar e importar a planilha.');
+  if (vazio && S.ativo) return aviso('Ainda não há dados no banco. O administrador precisa importar a planilha.');
   aviso('');
 }
 
@@ -490,7 +516,7 @@ function renderInv() {
 
 function renderMov() {
   const tb = $('t_mov');
-  if (!S.editor) { tb.replaceChildren(); return; }
+  if (!S.ativo) { tb.replaceChildren(); return; }
   if (!S.mov.length) { tb.replaceChildren(el('tr', {}, el('td', { colspan: 7, text: 'Nenhuma movimentação registrada ainda.' }))); return; }
   const cls = { 'Entrada': 'in', 'Saída': 'out' };
   tb.replaceChildren(...S.mov.map((m) => {
@@ -634,11 +660,12 @@ $('btnEditArea').addEventListener('click', () => {
 function renderUsuarios() {
   const tb = $('t_usu'); if (!tb) return;
   if (!S.admin) { tb.replaceChildren(); return; }
-  const rows = S.usuarios.slice().sort((a, b) => (b.ativo - a.ativo) || ((a.papel === 'admin' ? 0 : 1) - (b.papel === 'admin' ? 0 : 1)) || String(a.nome).localeCompare(String(b.nome)));
+  const ord = { admin: 0, editor: 1, visualizador: 2 };
+  const rows = S.usuarios.slice().sort((a, b) => (b.ativo - a.ativo) || ((ord[a.papel] ?? 3) - (ord[b.papel] ?? 3)) || String(a.nome).localeCompare(String(b.nome)));
   if (!rows.length) { tb.replaceChildren(el('tr', {}, el('td', { colspan: 5, text: 'Nenhum acesso cadastrado.' }))); return; }
   tb.replaceChildren(...rows.map((u) => el('tr', {},
     el('td', { text: u.nome || '' }), el('td', { text: u.matricula || '' }),
-    el('td', {}, el('span', { class: 'alb-pill ' + (u.papel === 'admin' ? 'adj' : 'ok'), text: PAPEIS[u.papel] || u.papel })),
+    el('td', {}, el('span', { class: 'alb-pill ' + ({ admin: 'adj', editor: 'ok' }[u.papel] || 'none'), text: PAPEIS[u.papel] || u.papel })),
     el('td', {}, el('span', { class: 'alb-pill ' + (u.ativo ? 'ok' : 'none'), text: u.ativo ? 'Ativo' : 'Desativado' })),
     el('td', { class: 'acts' }, el('button', { class: 'alb-btn mini sec', type: 'button', text: 'Editar', onclick: () => editarUsuario(u) })))));
 }
@@ -647,8 +674,8 @@ $('btnNovoUsu').addEventListener('click', () => {
     { name: 'nome', label: 'Nome' },
     { name: 'mat', label: 'Matrícula (será o login)', inputmode: 'numeric' },
     { name: 'senha', label: 'Senha inicial (mínimo 6 caracteres)', type: 'text', autocomplete: 'off' },
-    { name: 'papel', label: 'Perfil', type: 'select', options: ['Editor', 'Administrador'], value: 'Editor' },
-    { node: el('p', { class: 'alb-note', text: 'Editor registra entradas, saídas e edita o inventário. Administrador também cria e desativa acessos. Passe a matrícula e a senha para a pessoa; ela pode trocar a senha depois em "Trocar senha".' }) }
+    { name: 'papel', label: 'Perfil', type: 'select', options: ['Visualizador', 'Editor', 'Administrador'], value: 'Visualizador' },
+    { node: el('p', { class: 'alb-note', text: 'Visualizador só vê o painel e o histórico. Editor também registra entradas e saídas e edita o inventário. Administrador faz tudo e ainda cria e desativa acessos. Passe a matrícula e a senha para a pessoa; ela pode trocar a senha depois em "Trocar senha".' }) }
   ], async (v) => {
     const nome = String(v.nome || '').trim(), mat = String(v.mat || '').trim();
     if (!nome) throw new Error('Informe o nome.');
@@ -658,7 +685,7 @@ $('btnNovoUsu').addEventListener('click', () => {
     try { cred = await createUserWithEmailAndPassword(authCadastro, emailDaMatricula(mat), v.senha); }
     catch (e) { throw new Error(msgAuth(e)); }
     finally { signOut(authCadastro).catch(() => {}); }
-    const papel = v.papel === 'Administrador' ? 'admin' : 'editor';
+    const papel = PAPEL_DE[v.papel] || 'visualizador';
     await setDoc(doc(db, 'usuarios', cred.user.uid), { nome, matricula: mat, papel, ativo: true, criadoEm: serverTimestamp(), criadoPor: nomeUsuario() });
   }, 'Criar acesso');
 });
@@ -668,14 +695,14 @@ function editarUsuario(u) {
     { node: el('p', { class: 'alb-note', text: `Matrícula ${u.matricula}` + (souEu ? ' · este é o seu acesso' : '') }) },
     { name: 'nome', label: 'Nome', value: u.nome },
     ...(souEu ? [] : [
-      { name: 'papel', label: 'Perfil', type: 'select', options: ['Editor', 'Administrador'], value: u.papel === 'admin' ? 'Administrador' : 'Editor' },
+      { name: 'papel', label: 'Perfil', type: 'select', options: ['Visualizador', 'Editor', 'Administrador'], value: PAPEIS[u.papel] || 'Visualizador' },
       { name: 'ativo', label: 'Acesso ativo (desmarque para bloquear a entrada desta pessoa)', type: 'checkbox', value: u.ativo }
     ]),
     { node: el('p', { class: 'alb-note', text: 'Senha esquecida: desative este acesso e crie outro para a pessoa com uma matrícula diferente, ou apague o usuário em Authentication no console do Firebase e crie de novo com a mesma matrícula.' }) }
   ], async (v) => {
     const nome = String(v.nome || '').trim(); if (!nome) throw new Error('Informe o nome.');
     const dados = { nome, atualizadoEm: serverTimestamp(), atualizadoPor: nomeUsuario() };
-    if (!souEu) { dados.papel = v.papel === 'Administrador' ? 'admin' : 'editor'; dados.ativo = v.ativo === 'on'; }
+    if (!souEu) { dados.papel = PAPEL_DE[v.papel] || 'visualizador'; dados.ativo = v.ativo === 'on'; }
     await updateDoc(doc(db, 'usuarios', u.id), dados);
   });
 }
