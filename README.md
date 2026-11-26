@@ -7,21 +7,18 @@ Painel de controle à vista dos materiais da brigada, com dados ao vivo no Fireb
 ## O que o painel faz
 
 - **Qualquer pessoa com o link** vê os indicadores, os gráficos, a situação do estoque e o inventário.
-- **Quem entra (com Google ou com e-mail e senha) e está cadastrado como editor** pode:
-  - registrar **entrada** e **saída** de estoque (o sistema não deixa a saída passar do saldo);
-  - alterar o **mínimo** de cada item;
-  - cadastrar itens de estoque e equipamentos novos;
-  - editar quantidade, localização e observação do inventário;
-  - atualizar os extintores em área;
-  - ver o **histórico de movimentações** (quem fez, quando, saldo antes e depois).
-- O alerta de mínimo, os gráficos e os cartões atualizam na hora, para todo mundo que estiver com o painel aberto.
+- **Login por matrícula e senha.** Só o administrador cria os acessos (área **Acessos** do painel). Ninguém consegue se cadastrar sozinho.
+- **Editor**: registra **entrada** e **saída** (a saída não pode passar do saldo), altera o **mínimo**, cadastra itens e equipamentos, edita o inventário e os extintores em área, e vê o **histórico de movimentações**.
+- **Administrador**: tudo o que o editor faz, mais criar acessos, mudar o perfil e desativar quem não deve mais entrar.
+- Cada pessoa pode trocar a própria senha em **Trocar senha**.
+- Tudo atualiza na hora para quem estiver com o painel aberto.
 
 ## Arquivos
 
 | Arquivo | O que é |
 |---|---|
 | `index.html` | O painel (GitHub Pages). |
-| `firestore.rules` | Regras de segurança do Firestore: todos leem, só editores gravam. |
+| `firestore.rules` | Regras de segurança do Firestore: todos leem; só quem tem acesso grava; só o administrador cria acessos. |
 | `dados-iniciais.json` | Dados da planilha de 26/11/2026, usados uma única vez para preencher o banco. |
 | `Inventarios_dos_bombeiros.xlsx` | Planilha original, com o alerta de mínimo na aba Estoque. |
 
@@ -29,16 +26,18 @@ Painel de controle à vista dos materiais da brigada, com dados ao vivo no Fireb
 
 No [console do Firebase](https://console.firebase.google.com/), projeto **inventario-174c8**:
 
-1. **Firestore Database → Criar banco de dados**: escolha o modo de produção e a região `southamerica-east1` (São Paulo).
-2. **Firestore Database → Regras**: apague o conteúdo, cole o arquivo `firestore.rules` inteiro e clique em **Publicar**.
-3. **Authentication → Começar → Método de login**: ative o **Google** e o **E-mail/senha**.
-   - Para criar a conta de e-mail/senha de alguém: **Authentication → Usuários → Adicionar usuário** (e-mail + senha inicial). A pessoa pode trocar a senha pelo botão "Esqueci minha senha" no painel.
-   - Recomendado: em **Authentication → Configurações → Ações do usuário**, desmarque **Ativar criação (inscrição)**, para que só você crie contas de e-mail/senha.
-4. **Authentication → Configurações → Domínios autorizados**: adicione `sneytavell.github.io`.
-5. **Cadastrar editores**: em Firestore Database → Dados, crie a coleção **`editores`** e adicione um documento cujo **ID do documento** seja o e-mail Google do editor, **em letras minúsculas** (ex.: `fulano@gmail.com`). O documento pode ter só um campo, por exemplo `nome` = "Luiz". Repita para cada pessoa que pode editar.
-6. Abra o painel, clique em **Entrar** e, como o banco está vazio, clique em **Importar dados da planilha**.
+1. **Firestore Database → Regras**: apague o conteúdo, cole o arquivo `firestore.rules` inteiro e clique em **Publicar**.
+2. **Authentication → Método de login**: ative **E-mail/senha** (o login por matrícula usa esse método por trás).
+3. **Authentication → Configurações → Ações do usuário**: deixe **Ativar criação (inscrição)** **marcado**. É assim que o administrador cria os acessos pelo painel. Quem tentar se cadastrar por fora não ganha permissão nenhuma, porque as regras só liberam quem tem cadastro feito pelo administrador.
+4. Abra o painel. Como ainda não existe administrador, aparece o botão **Criar administrador**: informe nome, matrícula e senha. Isso só pode ser feito **uma vez**.
+5. Clique em **Importar dados da planilha** para preencher o banco.
+6. Na área **Acessos**, use **+ Novo acesso** para criar a matrícula e a senha de cada pessoa.
 
-Para tirar a permissão de alguém, apague o documento da pessoa em `editores`.
+### Senha esquecida
+
+O painel não envia e-mail de recuperação. O administrador pode:
+- desativar o acesso e criar outro com outra matrícula; ou
+- em **Authentication → Usuários** no console, apagar o usuário `matricula@usuarios.inventario-174c8.firebaseapp.com` e criar de novo pelo painel com a mesma matrícula.
 
 ## Observações
 

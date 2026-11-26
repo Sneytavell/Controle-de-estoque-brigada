@@ -2,22 +2,43 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Editor = usuário logado cujo e-mail (minúsculo) existe como documento em /editores.
-    // Contas Google precisam de e-mail verificado; contas de e-mail/senha são criadas pelo administrador no console.
-    function isEditor() {
+    // Cadastro do usuário logado (criado pelo administrador em "Acessos")
+    function perfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+    function ativo() {
       return request.auth != null
-        && (request.auth.token.email_verified == true
-            || request.auth.token.firebase.sign_in_provider == 'password')
-        && exists(/databases/$(database)/documents/editores/$(request.auth.token.email.lower()));
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid))
+        && perfil().ativo == true;
+    }
+    function isEditor() { return ativo() && perfil().papel in ['admin', 'editor']; }
+    function isAdmin()  { return ativo() && perfil().papel == 'admin'; }
+
+    // Marca que o primeiro administrador já foi criado. Só pode ser criada uma vez.
+    match /config/admin {
+      allow read: if true;
+      allow create: if request.auth != null
+        && !exists(/databases/$(database)/documents/config/admin)
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
     }
 
-    // Lista de editores: cada um só consegue ler o próprio registro; cadastro feito pelo console
-    match /editores/{email} {
-      allow read: if request.auth != null && request.auth.token.email.lower() == email;
-      allow write: if false;
+    // Acessos: cada pessoa lê o próprio cadastro; só o administrador cria e altera
+    match /usuarios/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow create: if isAdmin()
+        || (request.auth != null && request.auth.uid == uid
+            && request.resource.data.papel == 'admin' && request.resource.data.ativo == true
+            && !exists(/databases/$(database)/documents/config/admin)
+            && getAfter(/databases/$(database)/documents/config/admin).data.uid == request.auth.uid);
+      // o administrador não pode rebaixar nem desativar o próprio acesso
+      allow update: if isAdmin()
+        && (uid != request.auth.uid
+            || (request.resource.data.papel == 'admin' && request.resource.data.ativo == true));
+      allow delete: if false;
     }
 
-    // Dados do painel: qualquer pessoa vê, só editor altera
+    // Dados do painel: qualquer pessoa vê, só quem tem acesso altera
     match /estoque/{id} {
       allow read: if true;
       allow write: if isEditor();
@@ -31,7 +52,7 @@ service cloud.firestore {
       allow write: if isEditor();
     }
 
-    // Histórico: só editores leem; registros não podem ser alterados nem apagados
+    // Histórico: só quem tem acesso lê; registros não podem ser alterados nem apagados
     match /movimentacoes/{id} {
       allow read: if isEditor();
       allow create: if isEditor();

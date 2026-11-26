@@ -77,6 +77,8 @@ body{ margin:0; background:var(--color-bg); color:var(--color-fg); font-family:v
 .so-editor{ display:none !important; }
 body.is-editor .so-editor{ display:revert !important; }
 body.is-editor th.so-editor, body.is-editor td.so-editor{ display:table-cell !important; }
+.so-admin{ display:none !important; }
+body.is-admin .so-admin{ display:revert !important; }
 dialog{ border:1px solid var(--color-border-line); border-radius:var(--r); padding:0; background:var(--color-panel); color:var(--color-fg); width:min(420px,92vw); box-shadow:var(--shadow); }
 dialog::backdrop{ background:rgba(10,12,30,.45); }
 .dlg{ padding:18px; display:flex; flex-direction:column; gap:12px; }
@@ -99,6 +101,7 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
     <div class="alb-auth">
       <span id="userInfo"></span>
       <button id="btnLogin" class="alb-btn light" type="button">Entrar</button>
+      <button id="btnSenha" class="alb-btn ghost" type="button" hidden>Trocar senha</button>
       <button id="btnLogout" class="alb-btn ghost" type="button" hidden>Sair</button>
     </div>
   </header>
@@ -157,11 +160,22 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
 
   <section class="alb-card so-editor" id="historico">
     <h2>Últimas movimentações</h2>
-    <p class="alb-note">Visível só para quem tem permissão de edição. Mostra as 50 mais recentes.</p>
+    <p class="alb-note">Visível só para quem tem acesso. Mostra as 50 mais recentes.</p>
     <div class="alb-tablewrap">
       <table class="alb-table">
         <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th class="num">Qtd.</th><th class="num">Antes → Depois</th><th>Observação</th><th>Por</th></tr></thead>
         <tbody id="t_mov"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="alb-card so-admin" id="acessos">
+    <div class="alb-h"><h2>Acessos</h2><button class="alb-btn mini" id="btnNovoUsu" type="button">+ Novo acesso</button></div>
+    <p class="alb-note">Só o administrador vê esta parte. Cada pessoa entra com a matrícula e a senha que você criar aqui.</p>
+    <div class="alb-tablewrap">
+      <table class="alb-table">
+        <thead><tr><th>Nome</th><th>Matrícula</th><th>Perfil</th><th>Situação</th><th class="acts">Ações</th></tr></thead>
+        <tbody id="t_usu"></tbody>
       </table>
     </div>
   </section>
@@ -184,7 +198,7 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, EmailAuthProvider, reauthenticateWithCredential, inMemoryPersistence, setPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, onSnapshot, getDoc, setDoc, updateDoc, runTransaction, serverTimestamp, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // Configuração do projeto Firebase "inventario-174c8" (chave pública do app web; a proteção dos dados está nas regras do Firestore)
@@ -202,9 +216,17 @@ const app = initializeApp(firebaseConfig);
 isSupported().then((ok) => { if (ok) getAnalytics(app); }).catch(() => {});
 const auth = getAuth(app);
 const db = getFirestore(app);
+// App secundário: usado só pelo administrador para criar acessos sem sair da própria conta
+const appCadastro = initializeApp(firebaseConfig, 'cadastro');
+const authCadastro = getAuth(appCadastro);
+setPersistence(authCadastro, inMemoryPersistence).catch(() => {});
+// A matrícula vira um "e-mail interno" só para o Firebase conferir a senha; ninguém recebe e-mail nesse endereço
+const DOMINIO_LOGIN = 'usuarios.inventario-174c8.firebaseapp.com';
+const emailDaMatricula = (m) => `${String(m).trim().toLowerCase()}@${DOMINIO_LOGIN}`;
+const matriculaValida = (m) => /^[0-9A-Za-z]{3,20}$/.test(String(m).trim());
 
 // ---------- estado ----------
-const S = { estoque: [], area: [], inv: [], mov: [], loaded: {}, erro: {}, user: null, editor: false };
+const S = { estoque: [], area: [], inv: [], mov: [], usuarios: [], loaded: {}, erro: {}, user: null, perfil: null, perfilLido: false, editor: false, admin: false, setup: null };
 const $ = (id) => document.getElementById(id);
 const fmt = (v) => (v == null || v === '') ? '—' : (typeof v === 'number' ? v.toLocaleString('pt-BR') : String(v));
 const num = (v) => Number(v) || 0;
@@ -213,7 +235,8 @@ const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag)
 const flag = /danific|falta|defeito|problema/i;
 const ORDEM = { 'Abaixo do mínimo': 0, 'No mínimo': 1, 'OK': 2, 'Sem mínimo': 3 };
 const PILL = { 'Abaixo do mínimo': 'bad', 'No mínimo': 'warn', 'OK': 'ok', 'Sem mínimo': 'none' };
-const nomeUsuario = () => S.user ? (S.user.displayName || S.user.email) : '';
+const nomeUsuario = () => S.perfil ? S.perfil.nome : '';
+const PAPEIS = { admin: 'Administrador', editor: 'Editor' };
 
 function status() {
   return S.estoque.map((r) => {
@@ -244,49 +267,100 @@ function ouvirMov() {
     () => { S.mov = []; renderMov(); });
 }
 
-// ---------- login ----------
+// ---------- login (matrícula + senha) ----------
 const ERROS_LOGIN = {
-  'auth/invalid-credential': 'E-mail ou senha incorretos.', 'auth/wrong-password': 'E-mail ou senha incorretos.',
-  'auth/user-not-found': 'E-mail ou senha incorretos.', 'auth/invalid-email': 'E-mail inválido.',
+  'auth/invalid-credential': 'Matrícula ou senha incorretas.', 'auth/wrong-password': 'Matrícula ou senha incorretas.',
+  'auth/user-not-found': 'Matrícula ou senha incorretas.', 'auth/invalid-email': 'Matrícula inválida.',
   'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
-  'auth/user-disabled': 'Esta conta foi desativada.', 'auth/operation-not-allowed': 'Este tipo de login não está ativado no Firebase.'
+  'auth/user-disabled': 'Este acesso foi bloqueado.', 'auth/operation-not-allowed': 'O login por senha não está ativado no Firebase (Authentication → Método de login → E-mail/senha).',
+  'auth/email-already-in-use': 'Já existe um acesso com essa matrícula.', 'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
+  'auth/network-request-failed': 'Sem conexão com a internet.'
 };
-const msgLogin = (e) => ERROS_LOGIN[e.code] || ('Não foi possível entrar: ' + (e.message || e.code));
+const msgAuth = (e) => ERROS_LOGIN[e.code] || (e.code ? 'Erro: ' + e.code : (e.message || String(e)));
+const senhaValida = (a, b) => { if (String(a || '').length < 6) throw new Error('A senha precisa ter pelo menos 6 caracteres.'); if (b !== undefined && a !== b) throw new Error('As senhas não são iguais.'); };
+
 $('btnLogin').addEventListener('click', () => {
-  const btnGoogle = el('button', { class: 'alb-btn sec', type: 'button', text: 'Entrar com Google', onclick: async () => {
-    try { await signInWithPopup(auth, new GoogleAuthProvider()); $('dlg').close(); }
-    catch (e) { if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') $('dlgErr').textContent = msgLogin(e); }
-  } });
-  const esqueci = el('button', { class: 'alb-btn sec mini', type: 'button', text: 'Esqueci minha senha', onclick: async () => {
-    const email = String($('dlgForm').elements.email.value || '').trim();
-    if (!email) { $('dlgErr').textContent = 'Digite seu e-mail acima e clique de novo em "Esqueci minha senha".'; return; }
-    try { await sendPasswordResetEmail(auth, email); $('dlgErr').textContent = ''; esqueci.textContent = 'Se o e-mail estiver cadastrado, o link de nova senha foi enviado.'; esqueci.disabled = true; }
-    catch (e) { $('dlgErr').textContent = msgLogin(e); }
-  } });
   dialogo('Entrar', [
-    { name: 'email', label: 'E-mail', type: 'email' },
-    { name: 'senha', label: 'Senha', type: 'password' },
-    { node: el('div', { style: 'display:flex;justify-content:flex-end' }, esqueci) },
-    { node: el('div', { style: 'display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--color-fg-muted)' }, el('span', { text: 'ou' }), btnGoogle) }
+    { name: 'mat', label: 'Matrícula', inputmode: 'numeric', autocomplete: 'username' },
+    { name: 'senha', label: 'Senha', type: 'password', autocomplete: 'current-password' },
+    { node: el('p', { class: 'alb-note', text: 'Esqueceu a senha ou não tem acesso? Fale com o administrador.' }) }
   ], async (v) => {
-    const email = String(v.email || '').trim();
-    if (!email || !v.senha) throw new Error('Preencha e-mail e senha.');
-    try { await signInWithEmailAndPassword(auth, email, v.senha); }
-    catch (e) { throw new Error(msgLogin(e)); }
+    if (!matriculaValida(v.mat) || !v.senha) throw new Error('Preencha matrícula e senha.');
+    try { await signInWithEmailAndPassword(auth, emailDaMatricula(v.mat), v.senha); }
+    catch (e) { throw new Error(msgAuth(e)); }
   }, 'Entrar');
 });
 $('btnLogout').addEventListener('click', () => signOut(auth));
-
-onAuthStateChanged(auth, async (user) => {
-  S.user = user; S.editor = false;
-  if (user && user.email) {
-    try { S.editor = (await getDoc(doc(db, 'editores', user.email.toLowerCase()))).exists(); } catch { S.editor = false; }
-  }
-  document.body.classList.toggle('is-editor', S.editor);
-  $('btnLogin').hidden = !!user; $('btnLogout').hidden = !user;
-  $('userInfo').textContent = user ? (nomeUsuario() + (S.editor ? ' · editor' : ' · só leitura')) : '';
-  ouvirMov(); render();
+$('btnSenha').addEventListener('click', () => {
+  dialogo('Trocar minha senha', [
+    { name: 'atual', label: 'Senha atual', type: 'password', autocomplete: 'current-password' },
+    { name: 'nova', label: 'Nova senha (mínimo 6 caracteres)', type: 'password', autocomplete: 'new-password' },
+    { name: 'nova2', label: 'Repita a nova senha', type: 'password', autocomplete: 'new-password' }
+  ], async (v) => {
+    senhaValida(v.nova, v.nova2);
+    try {
+      await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, v.atual));
+      await updatePassword(auth.currentUser, v.nova);
+    } catch (e) { throw new Error(msgAuth(e)); }
+  }, 'Trocar senha');
 });
+
+// Primeira configuração: enquanto não existir administrador, o primeiro acesso criado vira administrador
+onSnapshot(doc(db, 'config', 'admin'), (d) => { S.setup = d.exists() ? 'feito' : 'pendente'; render(); }, () => { S.setup = null; render(); });
+function primeiroAdmin() {
+  dialogo('Criar acesso do administrador', [
+    { node: el('p', { class: 'alb-note', text: 'Só pode ser feito uma vez. Depois, apenas o administrador cria os outros acessos.' }) },
+    { name: 'nome', label: 'Nome' },
+    { name: 'mat', label: 'Matrícula', inputmode: 'numeric' },
+    { name: 'senha', label: 'Senha (mínimo 6 caracteres)', type: 'password', autocomplete: 'new-password' },
+    { name: 'senha2', label: 'Repita a senha', type: 'password', autocomplete: 'new-password' }
+  ], async (v) => {
+    const nome = String(v.nome || '').trim(), mat = String(v.mat || '').trim();
+    if (!nome) throw new Error('Informe o nome.');
+    if (!matriculaValida(mat)) throw new Error('Matrícula inválida (use de 3 a 20 letras ou números).');
+    senhaValida(v.senha, v.senha2);
+    let cred;
+    try { cred = await createUserWithEmailAndPassword(auth, emailDaMatricula(mat), v.senha); }
+    catch (e) { throw new Error(msgAuth(e)); }
+    const b = writeBatch(db);
+    b.set(doc(db, 'config', 'admin'), { uid: cred.user.uid, criadoEm: serverTimestamp() });
+    b.set(doc(db, 'usuarios', cred.user.uid), { nome, matricula: mat, papel: 'admin', ativo: true, criadoEm: serverTimestamp(), criadoPor: 'configuracao-inicial' });
+    try { await b.commit(); } catch (e) { throw new Error('O administrador já foi configurado por outra pessoa, ou as regras do Firestore não foram publicadas.'); }
+  }, 'Criar e entrar');
+}
+
+let pararPerfil = null, pararUsuarios = null;
+onAuthStateChanged(auth, (user) => {
+  S.user = user; S.perfil = null; S.perfilLido = false;
+  if (pararPerfil) { pararPerfil(); pararPerfil = null; }
+  if (user) {
+    pararPerfil = onSnapshot(doc(db, 'usuarios', user.uid),
+      (d) => { S.perfil = d.exists() ? d.data() : null; S.perfilLido = true; aplicarPerfil(); },
+      () => { S.perfil = null; S.perfilLido = true; aplicarPerfil(); });
+  }
+  aplicarPerfil();
+});
+function aplicarPerfil() {
+  const p = S.perfil, ativo = !!(p && p.ativo);
+  const eraEditor = S.editor, eraAdmin = S.admin;
+  S.editor = ativo && (p.papel === 'admin' || p.papel === 'editor');
+  S.admin = ativo && p.papel === 'admin';
+  document.body.classList.toggle('is-editor', S.editor);
+  document.body.classList.toggle('is-admin', S.admin);
+  $('btnLogin').hidden = !!S.user; $('btnLogout').hidden = !S.user; $('btnSenha').hidden = !S.user;
+  $('userInfo').textContent = S.user && p ? `${p.nome} (${p.matricula}) · ${ativo ? PAPEIS[p.papel] || p.papel : 'acesso desativado'}` : '';
+  if (eraEditor !== S.editor || !S.editor) ouvirMov();
+  if (eraAdmin !== S.admin || !S.admin) ouvirUsuarios();
+  render();
+}
+function ouvirUsuarios() {
+  if (pararUsuarios) { pararUsuarios(); pararUsuarios = null; }
+  S.usuarios = [];
+  if (!S.admin) return renderUsuarios();
+  pararUsuarios = onSnapshot(collection(db, 'usuarios'),
+    (snap) => { S.usuarios = snap.docs.map((d) => ({ id: d.id, ...d.data() })); renderUsuarios(); },
+    () => { S.usuarios = []; renderUsuarios(); });
+}
 
 // ---------- avisos ----------
 function aviso(msg, erro = false, ...extra) {
@@ -298,10 +372,12 @@ function aviso(msg, erro = false, ...extra) {
 function avisosDoEstado() {
   const erros = Object.values(S.erro);
   if (erros.length) return aviso('Não foi possível ler os dados do Firebase (' + (erros[0].code || erros[0].message) + '). Confira se o Firestore foi criado e se as regras foram publicadas.', true);
-  if (S.user && !S.editor) return aviso(`Você entrou como ${S.user.email}, mas essa conta não tem permissão de edição. Para liberar, crie no Firestore o documento editores/${S.user.email.toLowerCase()}.`);
+  if (S.setup === 'pendente' && !S.user) return aviso('Primeira configuração: ainda não existe administrador. Crie o seu acesso de administrador (matrícula + senha).', false, el('button', { class: 'alb-btn', type: 'button', text: 'Criar administrador', onclick: primeiroAdmin }));
+  if (S.user && S.perfilLido && !S.perfil) return aviso('Este acesso não está cadastrado no sistema. Fale com o administrador.', true);
+  if (S.user && S.perfil && !S.perfil.ativo) return aviso('Seu acesso está desativado. Fale com o administrador.', true);
   const vazio = S.loaded.estoque && S.loaded.inv && S.estoque.length === 0 && S.inv.length === 0;
   if (vazio && S.editor) return aviso('O banco está vazio. Quer importar os dados da planilha de 26/11/2026?', false, el('button', { class: 'alb-btn', type: 'button', text: 'Importar dados da planilha', onclick: importar }));
-  if (vazio) return aviso('Ainda não há dados no banco. Um editor precisa entrar e importar a planilha.');
+  if (vazio) return aviso('Ainda não há dados no banco. O administrador precisa entrar e importar a planilha.');
   aviso('');
 }
 
@@ -438,7 +514,8 @@ function dialogo(titulo, campos, onSave, okTxt = 'Salvar') {
     let input;
     if (c.type === 'select') { input = el('select', { name: c.name }); (c.options || []).forEach((o) => input.append(new Option(o, o))); input.value = c.value ?? ''; }
     else if (c.type === 'textarea') { input = el('textarea', { name: c.name, rows: 2 }); input.value = c.value ?? ''; }
-    else { input = el('input', { name: c.name, type: c.type || 'text' }); if (c.min != null) input.min = c.min; if (c.list) input.setAttribute('list', c.list); input.value = c.value ?? ''; }
+    else if (c.type === 'checkbox') { input = el('input', { name: c.name, type: 'checkbox' }); input.checked = !!c.value; body.append(el('label', { style: 'flex-direction:row;align-items:center;gap:8px' }, input, c.label)); continue; }
+    else { input = el('input', { name: c.name, type: c.type || 'text' }); if (c.min != null) input.min = c.min; if (c.inputmode) input.setAttribute('inputmode', c.inputmode); if (c.autocomplete) input.setAttribute('autocomplete', c.autocomplete); input.value = c.value ?? ''; }
     body.append(el('label', {}, c.label, input));
   }
   dlgSave = onSave; $('dlg').showModal();
@@ -453,7 +530,7 @@ $('dlgForm').addEventListener('submit', async (e) => {
   catch (err) { $('dlgErr').textContent = err.message || String(err); $('dlgOk').disabled = false; }
 });
 const inteiro = (v, nome, min = 0) => { const n = Number(String(v).replace(',', '.')); if (!Number.isInteger(n) || n < min) throw new Error(`${nome}: informe um número inteiro${min > 0 ? ' maior que zero' : ' (0 ou mais)'}.`); return n; };
-const quem = () => ({ usuario: nomeUsuario(), email: S.user ? S.user.email : '' });
+const quem = () => ({ usuario: nomeUsuario(), matricula: S.perfil ? S.perfil.matricula : '', uid: S.user ? S.user.uid : '' });
 
 // ---------- ações ----------
 function movimentar(r, tipo) {
@@ -552,6 +629,56 @@ $('btnEditArea').addEventListener('click', () => {
     if (mudou) await b.commit();
   });
 });
+
+// ---------- acessos (administrador) ----------
+function renderUsuarios() {
+  const tb = $('t_usu'); if (!tb) return;
+  if (!S.admin) { tb.replaceChildren(); return; }
+  const rows = S.usuarios.slice().sort((a, b) => (b.ativo - a.ativo) || ((a.papel === 'admin' ? 0 : 1) - (b.papel === 'admin' ? 0 : 1)) || String(a.nome).localeCompare(String(b.nome)));
+  if (!rows.length) { tb.replaceChildren(el('tr', {}, el('td', { colspan: 5, text: 'Nenhum acesso cadastrado.' }))); return; }
+  tb.replaceChildren(...rows.map((u) => el('tr', {},
+    el('td', { text: u.nome || '' }), el('td', { text: u.matricula || '' }),
+    el('td', {}, el('span', { class: 'alb-pill ' + (u.papel === 'admin' ? 'adj' : 'ok'), text: PAPEIS[u.papel] || u.papel })),
+    el('td', {}, el('span', { class: 'alb-pill ' + (u.ativo ? 'ok' : 'none'), text: u.ativo ? 'Ativo' : 'Desativado' })),
+    el('td', { class: 'acts' }, el('button', { class: 'alb-btn mini sec', type: 'button', text: 'Editar', onclick: () => editarUsuario(u) })))));
+}
+$('btnNovoUsu').addEventListener('click', () => {
+  dialogo('Novo acesso', [
+    { name: 'nome', label: 'Nome' },
+    { name: 'mat', label: 'Matrícula (será o login)', inputmode: 'numeric' },
+    { name: 'senha', label: 'Senha inicial (mínimo 6 caracteres)', type: 'text', autocomplete: 'off' },
+    { name: 'papel', label: 'Perfil', type: 'select', options: ['Editor', 'Administrador'], value: 'Editor' },
+    { node: el('p', { class: 'alb-note', text: 'Editor registra entradas, saídas e edita o inventário. Administrador também cria e desativa acessos. Passe a matrícula e a senha para a pessoa; ela pode trocar a senha depois em "Trocar senha".' }) }
+  ], async (v) => {
+    const nome = String(v.nome || '').trim(), mat = String(v.mat || '').trim();
+    if (!nome) throw new Error('Informe o nome.');
+    if (!matriculaValida(mat)) throw new Error('Matrícula inválida (use de 3 a 20 letras ou números).');
+    senhaValida(v.senha);
+    let cred;
+    try { cred = await createUserWithEmailAndPassword(authCadastro, emailDaMatricula(mat), v.senha); }
+    catch (e) { throw new Error(msgAuth(e)); }
+    finally { signOut(authCadastro).catch(() => {}); }
+    const papel = v.papel === 'Administrador' ? 'admin' : 'editor';
+    await setDoc(doc(db, 'usuarios', cred.user.uid), { nome, matricula: mat, papel, ativo: true, criadoEm: serverTimestamp(), criadoPor: nomeUsuario() });
+  }, 'Criar acesso');
+});
+function editarUsuario(u) {
+  const souEu = S.user && u.id === S.user.uid;
+  dialogo(`Acesso – ${u.nome}`, [
+    { node: el('p', { class: 'alb-note', text: `Matrícula ${u.matricula}` + (souEu ? ' · este é o seu acesso' : '') }) },
+    { name: 'nome', label: 'Nome', value: u.nome },
+    ...(souEu ? [] : [
+      { name: 'papel', label: 'Perfil', type: 'select', options: ['Editor', 'Administrador'], value: u.papel === 'admin' ? 'Administrador' : 'Editor' },
+      { name: 'ativo', label: 'Acesso ativo (desmarque para bloquear a entrada desta pessoa)', type: 'checkbox', value: u.ativo }
+    ]),
+    { node: el('p', { class: 'alb-note', text: 'Senha esquecida: desative este acesso e crie outro para a pessoa com uma matrícula diferente, ou apague o usuário em Authentication no console do Firebase e crie de novo com a mesma matrícula.' }) }
+  ], async (v) => {
+    const nome = String(v.nome || '').trim(); if (!nome) throw new Error('Informe o nome.');
+    const dados = { nome, atualizadoEm: serverTimestamp(), atualizadoPor: nomeUsuario() };
+    if (!souEu) { dados.papel = v.papel === 'Administrador' ? 'admin' : 'editor'; dados.ativo = v.ativo === 'on'; }
+    await updateDoc(doc(db, 'usuarios', u.id), dados);
+  });
+}
 
 async function importar() {
   const botao = document.querySelector('#aviso button'); if (botao) { botao.disabled = true; botao.textContent = 'Importando…'; }
