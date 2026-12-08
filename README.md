@@ -2,7 +2,7 @@
 
 Painel de controle à vista dos materiais da brigada, com dados ao vivo no Firebase (Firestore).
 
-**Painel online:** https://sneytavell.github.io/controle-de-estoque-brigada/
+**Painel online:** https://estoquesegurancaempresarialalbras.vercel.app/
 
 ## O que o painel faz
 
