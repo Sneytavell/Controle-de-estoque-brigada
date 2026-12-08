@@ -56,7 +56,10 @@ service cloud.firestore {
     // Histórico: todo acesso ativo lê; só administrador e editor registram; ninguém altera nem apaga
     match /movimentacoes/{id} {
       allow read: if ativo();
-      allow create: if isEditor();
+      // a data informada (entrada/saída) não pode ser no futuro
+      allow create: if isEditor()
+        && request.resource.data.data is timestamp
+        && request.resource.data.data <= request.time + duration.value(1, 'h');
       allow update, delete: if false;
     }
 

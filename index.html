@@ -109,6 +109,9 @@ dialog::backdrop{ background:rgba(10,12,30,.45); }
 dialog.largo{ width:min(640px,94vw); }
 .foto-zoom{ max-width:100%; max-height:70vh; display:block; margin:0 auto; border-radius:6px; }
 
+/* ---------- aviso rápido ---------- */
+.toast{ position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:60; background:var(--color-ok); color:#fff; padding:10px 18px; border-radius:8px; box-shadow:var(--shadow); font-size:14px; max-width:92vw; }
+
 /* ---------- rosca e colunas ---------- */
 .g-rosca{ display:flex; align-items:center; gap:24px; flex-wrap:wrap; min-height:160px; }
 .g-rosca svg{ width:150px; height:150px; flex:none; }
@@ -225,7 +228,7 @@ body.is-admin .menu button.so-admin{ display:flex !important; }
     </nav>
     <div class="usuario">
       <div class="usuario-card"><span class="avatar" id="userAvatar"></span><span id="userInfo" class="usuario-txt"></span></div>
-      <button id="btnSenha" class="menu-acao" type="button" hidden><svg class="nv-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Trocar senha</span></button>
+      <button id="btnSenha" class="menu-acao" type="button" hidden><svg class="nv-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Trocar minha senha</span></button>
       <button id="btnLogout" class="menu-acao sair" type="button" hidden><svg class="nv-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span>Sair</span></button>
     </div>
   </aside>
@@ -360,6 +363,7 @@ body.is-admin .menu button.so-admin{ display:flex !important; }
   </main>
 </div>
 
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <dialog id="dlg">
   <form class="dlg" id="dlgForm" novalidate>
     <h3 id="dlgTitle"></h3>
@@ -407,6 +411,7 @@ const S = { estoque: [], area: [], inv: [], mov: [], entradas: [], entradasOk: f
 const $ = (id) => document.getElementById(id);
 const fmt = (v) => (v == null || v === '') ? '—' : (typeof v === 'number' ? v.toLocaleString('pt-BR') : String(v));
 const num = (v) => Number(v) || 0;
+const dataMovTxt = (m) => { const d = m && m.data && m.data.toDate ? m.data.toDate() : null; if (!d) return '…'; return m.soData ? d.toLocaleDateString('pt-BR') : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); };
 const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120) || 'item';
 const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); } kids.forEach((c) => c != null && e.append(c)); return e; };
 const flag = /danific|falta|defeito|problema/i;
@@ -540,7 +545,7 @@ function renderEntradas() {
     tip: (r) => [r.item, `${fmt(r.qtd)} unidades em ${nome}`, `${fmt(r.vezes)} ${palavra}${r.vezes === 1 ? '' : 's'} · última em ${r.ultima.toLocaleDateString('pt-BR')}`]
   });
   tb.replaceChildren(...lista.map((m) => el('tr', {},
-    el('td', { text: m.data.toDate().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) }),
+    el('td', { text: dataMovTxt(m) }),
     el('td', { text: m.item || '' }), el('td', { class: 'num', text: fmt(num(m.quantidade)) }),
     el('td', { text: m.referencia || '—' }), el('td', { text: m.obs || '' }), el('td', { text: m.usuario || '' }),
     el('td', {}, celAnexos(m)), el('td', { class: 'acts' }, el('button', { class: 'alb-btn mini sec', type: 'button', text: 'Detalhes', onclick: () => detalhesMov(m) })))));
@@ -605,7 +610,8 @@ async function detalhesMov(m) {
     el('dt', { text: 'Saldo' }), el('dd', { text: m.antes != null ? `${fmt(m.antes)} → ${fmt(m.depois)}` : '—' }),
     el('dt', { text: ent ? 'Origem / NF' : m.tipo === 'Saída' ? 'Destino / motivo' : 'Identificação' }), el('dd', { text: m.referencia || '—' }),
     el('dt', { text: 'Observação' }), el('dd', { text: m.obs || '—' }),
-    el('dt', { text: 'Data' }), el('dd', { text: d ? d.toLocaleString('pt-BR') : '—' }),
+    el('dt', { text: ent ? 'Data da entrada' : m.tipo === 'Saída' ? 'Data da saída' : 'Data' }), el('dd', { text: d ? (m.soData ? d.toLocaleDateString('pt-BR') : d.toLocaleString('pt-BR')) : '—' }),
+    ...(m.registradoEm && m.registradoEm.toDate ? [el('dt', { text: 'Lançado no sistema em' }), el('dd', { text: m.registradoEm.toDate().toLocaleString('pt-BR') })] : []),
     el('dt', { text: 'Registrado por' }), el('dd', { text: `${m.usuario || '—'}${m.matricula ? ` (matrícula ${m.matricula})` : ''}` }));
   const grade = el('div', { class: 'ev-grid' }, el('p', { class: 'alb-note', text: 'Carregando evidências…' }));
   const extras = [];
@@ -736,15 +742,19 @@ $('btnLogin2').addEventListener('click', abrirLogin);
 $('btnLogout').addEventListener('click', () => signOut(auth));
 $('btnSenha').addEventListener('click', () => {
   dialogo('Trocar minha senha', [
+    { node: el('p', { class: 'alb-note', text: `Altera somente a senha da sua matrícula (${S.perfil ? S.perfil.matricula : ''}).` }) },
     { name: 'atual', label: 'Senha atual', type: 'password', autocomplete: 'current-password' },
     { name: 'nova', label: 'Nova senha (mínimo 6 caracteres)', type: 'password', autocomplete: 'new-password' },
     { name: 'nova2', label: 'Repita a nova senha', type: 'password', autocomplete: 'new-password' }
   ], async (v) => {
+    if (!v.atual) throw new Error('Informe a senha atual.');
     senhaValida(v.nova, v.nova2);
+    if (v.nova === v.atual) throw new Error('A nova senha precisa ser diferente da atual.');
     try {
       await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(auth.currentUser.email, v.atual));
       await updatePassword(auth.currentUser, v.nova);
-    } catch (e) { throw new Error(msgAuth(e)); }
+    } catch (e) { throw new Error(e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' ? 'A senha atual está incorreta.' : msgAuth(e)); }
+    aviso_rapido('Senha alterada. Use a nova senha no próximo login.');
   }, 'Trocar senha');
 });
 
@@ -815,6 +825,8 @@ function ouvirUsuarios() {
 }
 
 // ---------- avisos ----------
+let toastT = null;
+function aviso_rapido(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 4500); }
 function aviso(msg, erro = false, ...extra) {
   const a = $('aviso');
   if (!msg) { a.hidden = true; a.replaceChildren(); return; }
@@ -968,7 +980,7 @@ function renderMov() {
   tb.replaceChildren(...S.mov.map((m) => {
     const d = m.data && m.data.toDate ? m.data.toDate() : null;
     return el('tr', {},
-      el('td', { text: d ? d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '…' }),
+      el('td', { text: dataMovTxt(m) }),
       el('td', {}, el('span', { class: 'alb-pill ' + (cls[m.tipo] || 'adj'), text: m.tipo || '' })),
       el('td', { text: m.item || '' }), el('td', { class: 'num', text: m.quantidade != null ? fmt(m.quantidade) : '—' }),
       el('td', { class: 'num', text: m.antes != null ? `${fmt(m.antes)} → ${fmt(m.depois)}` : '—' }),
@@ -989,7 +1001,7 @@ function dialogo(titulo, campos, onSave, okTxt = 'Salvar', opc = {}) {
     if (c.type === 'select') { input = el('select', { name: c.name }); (c.options || []).forEach((o) => input.append(new Option(o, o))); input.value = c.value ?? ''; }
     else if (c.type === 'textarea') { input = el('textarea', { name: c.name, rows: 2 }); input.value = c.value ?? ''; }
     else if (c.type === 'checkbox') { input = el('input', { name: c.name, type: 'checkbox' }); input.checked = !!c.value; body.append(el('label', { style: 'flex-direction:row;align-items:center;gap:8px' }, input, c.label)); continue; }
-    else { input = el('input', { name: c.name, type: c.type || 'text' }); if (c.min != null) input.min = c.min; if (c.inputmode) input.setAttribute('inputmode', c.inputmode); if (c.autocomplete) input.setAttribute('autocomplete', c.autocomplete); input.value = c.value ?? ''; }
+    else { input = el('input', { name: c.name, type: c.type || 'text' }); if (c.min != null) input.min = c.min; if (c.max != null) input.max = c.max; if (c.inputmode) input.setAttribute('inputmode', c.inputmode); if (c.autocomplete) input.setAttribute('autocomplete', c.autocomplete); input.value = c.value ?? ''; }
     body.append(el('label', {}, c.label, input));
   }
   dlgSave = onSave; $('dlg').showModal();
@@ -1007,16 +1019,31 @@ const inteiro = (v, nome, min = 0) => { const n = Number(String(v).replace(',', 
 const quem = () => ({ usuario: nomeUsuario(), matricula: S.perfil ? S.perfil.matricula : '', uid: S.user ? S.user.uid : '' });
 
 // ---------- ações ----------
+// data informada pelo usuário: hoje = agora; dia anterior = meio-dia daquele dia (só a data vale)
+const doisD = (n) => String(n).padStart(2, '0');
+const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${doisD(d.getMonth() + 1)}-${doisD(d.getDate())}`; };
+function dataInformada(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ''))) throw new Error('Informe a data.');
+  if (iso === hojeISO()) return { data: new Date(), soData: false };
+  if (iso > hojeISO()) throw new Error('A data não pode ser no futuro.');
+  const [a, m, d] = iso.split('-').map(Number), dt = new Date(a, m - 1, d, 12, 0, 0);
+  if (dt.getFullYear() !== a || dt.getMonth() !== m - 1 || dt.getDate() !== d) throw new Error('Data inválida.');
+  if (a < 2000) throw new Error('Data inválida.');
+  return { data: dt, soData: true };
+}
+
 function movimentar(r, tipo) {
   const ent = tipo === 'Entrada', anexo = campoAnexos();
   dialogo(`${tipo} – ${r.Item}`, [
     { node: el('p', { class: 'alb-note', text: `Estoque atual: ${fmt(r.Quantidade)} · Mínimo: ${r.Minimo ? fmt(r.Minimo) : '—'}` }) },
     { name: 'qtd', label: 'Quantidade', type: 'number', min: 1, value: '' },
+    { name: 'dataMov', label: ent ? 'Data da entrada' : 'Data da saída', type: 'date', value: hojeISO(), max: hojeISO() },
     { name: 'ref', label: ent ? 'Origem / nº da NF ou requisição (obrigatório)' : 'Destino / motivo (obrigatório – ex.: área, ocorrência, troca)' },
     { name: 'obs', label: 'Observação (opcional)', type: 'textarea' },
     { node: anexo.node }
   ], async (v) => {
     const q = inteiro(v.qtd, 'Quantidade', 1);
+    const quando = dataInformada(v.dataMov);
     const referencia = String(v.ref || '').trim();
     if (!referencia) throw new Error(ent ? 'Informe a origem ou o nº da NF.' : 'Informe o destino ou o motivo da saída.');
     const arqs = await prepararAnexos(anexo.input.files);
@@ -1027,7 +1054,7 @@ function movimentar(r, tipo) {
       const antes = num(snap.data().Quantidade), depois = tipo === 'Entrada' ? antes + q : antes - q;
       if (depois < 0) throw new Error(`Saída maior que o estoque atual (${fmt(antes)}).`);
       tx.update(ref, { Quantidade: depois, atualizadoEm: serverTimestamp(), atualizadoPor: nomeUsuario() });
-      tx.set(movRef, { tipo, item: r.Item, itemId: r.id, quantidade: q, antes, depois, referencia, obs: String(v.obs || '').trim(), anexos: arqs.length, ...quem(), data: serverTimestamp() });
+      tx.set(movRef, { tipo, item: r.Item, itemId: r.id, quantidade: q, antes, depois, referencia, obs: String(v.obs || '').trim(), anexos: arqs.length, ...quem(), data: Timestamp.fromDate(quando.data), soData: quando.soData, registradoEm: serverTimestamp() });
       arqs.forEach((a) => tx.set(doc(collection(db, 'evidencias')), docEvidencia(movRef.id, a)));
     });
   }, tipo === 'Entrada' ? 'Registrar entrada' : 'Registrar saída');
